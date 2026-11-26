@@ -198,7 +198,7 @@ export default function Auth({ onLoginSuccess }) {
 
                   <div>
                     <div className="mb-1.5 flex items-center justify-between">
-                      <label htmlFor="password" class="text-sm font-medium text-main">
+                      <label htmlFor="password" className="text-sm font-medium text-main">
                         Password
                       </label>
                       <button
@@ -246,7 +246,7 @@ export default function Auth({ onLoginSuccess }) {
                     type="submit"
                     disabled={loading}
                     aria-busy={loading}
-                    className="mt-2 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-main text-sm font-semibold text-app-bg transition-colors duration-150 hover:bg-main/90 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-card-panel sm:h-11"
+                    className="mt-2 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary-cyan text-xs font-bold text-app-bg transition-all duration-150 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-card-panel"
                   >
                     {loading ? (
                       <>
@@ -325,7 +325,7 @@ export default function Auth({ onLoginSuccess }) {
                     type="submit"
                     disabled={loading}
                     aria-busy={loading}
-                    className="mt-2 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-main text-sm font-semibold text-app-bg transition-colors duration-150 hover:bg-main/90 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-card-panel sm:h-11"
+                    className="mt-2 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary-cyan text-xs font-bold text-app-bg transition-all duration-150 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-card-panel"
                   >
                     {loading ? (
                       <>

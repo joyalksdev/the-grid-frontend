@@ -1,24 +1,30 @@
 // src/components/tasks/taskTypes.js
-import { ArrowsClockwise, User, Calendar } from "@phosphor-icons/react";
+import { ArrowsClockwise, CheckSquare, Calendar } from "@phosphor-icons/react";
 
-// Single source of truth for the three task columns. Tailwind needs literal
-// class strings (not built from a variable) to pick them up, so each type
-// carries its own full class strings rather than a "tone" name.
 export const TASK_TYPES = {
   daily: {
     label: "Daily",
+    fullLabel: "Daily Routines",
+    subtitle: "Resets every 24h at midnight IST",
     icon: ArrowsClockwise,
-    chip: "border-warning/25 bg-warning/10 text-warning",
+    chip: "border-warning/30 bg-warning/10 text-warning",
+    dot: "bg-warning",
   },
   regular: {
     label: "Regular",
-    icon: User,
-    chip: "border-primary-cyan/25 bg-primary-cyan/10 text-primary-cyan",
+    fullLabel: "One-Off Tasks",
+    subtitle: "Assigned staff action items",
+    icon: CheckSquare,
+    chip: "border-primary-cyan/30 bg-primary-cyan/10 text-primary-cyan",
+    dot: "bg-primary-cyan",
   },
   scheduled: {
     label: "Scheduled",
+    fullLabel: "Scheduled Tasks",
+    subtitle: "Time-bound reminders & maintenance",
     icon: Calendar,
-    chip: "border-tournament-primary/25 bg-tournament-primary/10 text-tournament-primary",
+    chip: "border-tournament-primary/30 bg-tournament-primary/10 text-tournament-primary",
+    dot: "bg-tournament-primary",
   },
 };
 

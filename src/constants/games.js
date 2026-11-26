@@ -5,7 +5,7 @@ export const GAME_MODES = [
   { key: "Triple", label: "Triple", sub: "3 Players" },
   { key: "Big", label: "Big", sub: "4 Players" },
   { key: "SimDrive", label: "SimDrive", sub: "Racing Rig" },
-  { key: "GTA6_Launch", label: "GTA 6 Launch", sub: "Special" },
+  { key: "GTA 6", label: "GTA 6", sub: "Special" },
 ];
 
 export const GAME_PLATFORMS = [
@@ -19,8 +19,10 @@ export const GAME_IMAGE_RULES = {
   accept: "image/jpeg,image/png,image/webp,image/avif",
 };
 
-export const getModeLabel = (key) =>
-  GAME_MODES.find((m) => m.key === key)?.label || key;
+export const getModeLabel = (key) => {
+  if (key === "GTA6_Launch" || key === "GTA 6" || key === "GTA6") return "GTA 6";
+  return GAME_MODES.find((m) => m.key === key)?.label || key;
+};
 
 export const EMPTY_GAME_FORM = {
   title: "",

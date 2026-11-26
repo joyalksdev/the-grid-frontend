@@ -37,8 +37,9 @@ const MODE_METADATA = {
   Triple: { label: "Triple", detail: "3 Players", tag: "Trio" },
   Big: { label: "Big Mode", detail: "4 Players", tag: "Squad" },
   SimDrive: { label: "SimDrive", detail: "Racing Rig", tag: "Wheel" },
-  GTA6: { label: "GTA 6 Special", detail: "Launch Pass", tag: "VIP" },
-  GTA6_Launch: { label: "GTA 6 Special", detail: "Launch Pass", tag: "VIP" },
+  "GTA 6": { label: "GTA 6", detail: "1 Player", tag: "PS5", isGta6: true },
+  GTA6: { label: "GTA 6", detail: "1 Player", tag: "PS5", isGta6: true },
+  GTA6_Launch: { label: "GTA 6", detail: "1 Player", tag: "PS5", isGta6: true },
 };
 
 function getModeMeta(modeKey) {
@@ -250,9 +251,11 @@ export default function CreateBookingPage() {
     return keys.length > 0 ? keys : [15, 30, 60, 120];
   }, [matrix, formData.mode]);
 
-  // Available extension tiers strictly derived from backend GTA6_Launch.extensions ({ 30: 130, 60: 230 })
+  // Available extension tiers strictly derived from backend GTA 6 extensions ({ 30: 130, 60: 230 })
   const availableExtensions = useMemo(() => {
-    const gtaExtTable = matrix?.GTA6_Launch?.extensions || { 30: 130, 60: 230 };
+    const gtaExtTable =
+      matrix?.["GTA 6"]?.extensions ||
+      matrix?.GTA6_Launch?.extensions || { 30: 130, 60: 230 };
     const keys = Object.keys(gtaExtTable)
       .map(Number)
       .filter((n) => n === 30 || n === 60)
@@ -293,7 +296,7 @@ export default function CreateBookingPage() {
     const extMins = Number(formData.extensionDuration || 0);
     const ext =
       extMins > 0
-        ? calculateSessionPricing("GTA6_Launch", extMins, true) || {
+        ? calculateSessionPricing("GTA 6", extMins, true) || {
             basePrice: 0,
             finalPrice: 0,
             discountAmount: 0,
@@ -508,34 +511,24 @@ export default function CreateBookingPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 pb-28 sm:pb-20 font-body text-main px-4 sm:px-6">
-      
+    <div className="space-y-6 pb-20 lg:pb-6 font-body text-main">
       {/* Header Bar */}
-      <div className="pt-4 border-b border-border-divider pb-4">
+      <div className="border-b border-border-divider pb-5">
         <button
           type="button"
           onClick={() => navigate("/booking")}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-sub hover:text-primary-cyan transition-colors mb-2 cursor-pointer"
+          className="mb-2 inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-sub transition-colors hover:text-primary-cyan"
         >
-          <ArrowLeft size={14} /> Back to Reservations
+          <ArrowLeft size={14} /> Back to Bookings
         </button>
 
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-main">
-              New Station Reservation
-            </h1>
-            <p className="text-xs text-sub mt-0.5">
-              Live backend pricing sync with automatic discount rules &amp; Fast2SMS WhatsApp ticket dispatch.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 self-start sm:self-auto">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-mono font-semibold">
-              <WhatsappLogo size={15} weight="fill" />
-              Fast2SMS Utility Active
-            </span>
-          </div>
+        <div>
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-main">
+            New Booking
+          </h1>
+          <p className="mt-0.5 text-xs text-sub">
+            Reserve a station slot and dispatch a WhatsApp pass.
+          </p>
         </div>
       </div>
 
@@ -625,6 +618,7 @@ export default function CreateBookingPage() {
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   {dynamicModes.map((m) => {
                     const isSelected = formData.mode === m.value;
+                    const isGta = m.isGta6 || m.value === "GTA 6";
                     return (
                       <button
                         key={m.value}
@@ -632,12 +626,28 @@ export default function CreateBookingPage() {
                         onClick={() => handleSelectMode(m.value)}
                         className={`flex flex-col items-center justify-center rounded-xl border p-2.5 text-center transition-all cursor-pointer ${
                           isSelected
-                            ? "border-primary-cyan bg-primary-cyan/15 text-primary-cyan font-bold shadow-sm"
+                            ? isGta
+                              ? "border-fuchsia-500 bg-fuchsia-500/15 text-fuchsia-300 font-bold shadow-sm"
+                              : "border-primary-cyan bg-primary-cyan/15 text-primary-cyan font-bold shadow-sm"
+                            : isGta
+                            ? "border-fuchsia-500/30 bg-fuchsia-500/5 text-sub hover:border-fuchsia-500/60 hover:text-main"
                             : "border-border-divider bg-app-bg text-sub hover:border-border-divider/80 hover:text-main"
                         }`}
                       >
                         <span className="text-[10px] font-mono uppercase opacity-75">{m.tag}</span>
-                        <span className="text-xs font-semibold mt-0.5">{m.label}</span>
+                        <span className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold">
+                          {isGta && (
+                            <img
+                              src="/gta-6-logo.png"
+                              alt="GTA 6"
+                              className="h-3.5 w-auto object-contain"
+                              onError={(e) => {
+                                e.currentTarget.style.display = "none";
+                              }}
+                            />
+                          )}
+                          <span>{m.label}</span>
+                        </span>
                         <span className="text-[9px] text-sub">{m.detail}</span>
                       </button>
                     );
@@ -733,7 +743,7 @@ export default function CreateBookingPage() {
                 <div className="grid grid-cols-2 gap-2.5">
                   {availableExtensions.map((extMins) => {
                     const isSelected = Number(formData.extensionDuration || 0) === extMins;
-                    const extTierPricing = calculateSessionPricing("GTA6_Launch", extMins, true);
+                    const extTierPricing = calculateSessionPricing("GTA 6", extMins, true);
                     const extLabel = extMins === 60 ? "+1 Hour (60 Mins)" : `+${extMins} Mins`;
 
                     return (
@@ -1281,17 +1291,17 @@ export default function CreateBookingPage() {
         </div>
       </form>
 
-      {/* Floating Bottom Action Bar for Mobile Viewports */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-card-panel/95 backdrop-blur-xl border-t border-border-divider p-3.5 flex items-center justify-between gap-3 shadow-2xl">
+      {/* Floating Bottom Action Bar for Mobile Viewports (positioned above mobile nav bar) */}
+      <div className="fixed inset-x-0 bottom-[60px] z-30 flex items-center justify-between gap-3 border-t border-border-divider bg-card-panel/95 p-3 shadow-2xl backdrop-blur-xl lg:hidden">
         <div>
-          <span className="text-[10px] text-sub block">Total Amount</span>
+          <span className="block font-mono text-[10px] uppercase tracking-wider text-sub">Total</span>
           <div className="flex items-center gap-1.5">
             {currentPricing.hasDiscount && (
-              <span className="line-through text-[11px] text-sub font-mono">
+              <span className="font-mono text-[11px] text-sub line-through">
                 {formatINR(currentPricing.basePrice)}
               </span>
             )}
-            <span className="text-base font-bold text-available font-mono">
+            <span className="font-mono text-base font-bold tabular-nums text-available">
               {formatINR(Number(formData.amountPaid) || currentPricing.finalPrice)}
             </span>
           </div>
@@ -1301,7 +1311,7 @@ export default function CreateBookingPage() {
           type="submit"
           form="create-booking-page-form"
           disabled={isSubmitting}
-          className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-primary-cyan hover:brightness-110 py-2.5 px-4 text-xs font-bold text-black shadow-md cursor-pointer transition-all disabled:opacity-50"
+          className="flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-primary-cyan px-4 text-xs font-bold text-app-bg shadow-md transition-all hover:brightness-110 disabled:opacity-50"
         >
           {isSubmitting ? (
             <>

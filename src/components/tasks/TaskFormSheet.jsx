@@ -1,10 +1,9 @@
 // src/components/tasks/TaskFormSheet.jsx
 import React, { useState, useEffect, useId } from "react";
-import { toast } from "react-hot-toast";
 import { taskService } from "../../services/taskService";
+import { notify } from "../../utils/toastController";
 import Sheet, { INPUT_CLASS, PRIMARY_BTN, OptionCard } from "../ui/Sheet";
 import { TASK_TYPES, TASK_TYPE_ORDER } from "./taskTypes";
-import Tooltip from "../ui/Tooltip";
 
 const EMPTY_FORM = {
   title: "",
@@ -33,7 +32,7 @@ export default function TaskFormSheet({ isOpen, onClose, initialType, staffMembe
 
     if (editingTask) {
       setTaskType(editingTask.taskType || "daily");
-      
+
       let dateStr = "";
       let timeStr = "";
       if (editingTask.scheduledFor) {
@@ -64,7 +63,6 @@ export default function TaskFormSheet({ isOpen, onClose, initialType, staffMembe
 
   const set = (key) => (e) => setFormData((f) => ({ ...f, [key]: e.target.value }));
 
-  // Filter out admins/owners and only keep staff members
   const actualStaff = staffMembers.filter((s) => {
     const role = (s.role || "").toLowerCase();
     return role !== "admin" && role !== "owner";
@@ -92,14 +90,14 @@ export default function TaskFormSheet({ isOpen, onClose, initialType, staffMembe
 
       if (editingTask) {
         await taskService.updateTask(editingTask._id, payload);
-        toast.success("Task updated successfully");
+        notify.success("Task updated");
       } else {
         await taskService.createTask(payload);
-        toast.success("Task created successfully");
+        notify.success("Task created");
       }
       onSaved();
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to save task");
+      notify.error(err.response?.data?.error || "Failed to save task");
     } finally {
       setSubmitting(false);
     }
@@ -118,7 +116,7 @@ export default function TaskFormSheet({ isOpen, onClose, initialType, staffMembe
     >
       <form id="task-form" onSubmit={handleSubmit} className="space-y-4">
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium text-main">Type</legend>
+          <legend className="mb-1.5 text-xs font-medium text-main">Type</legend>
           <div className="grid grid-cols-3 gap-2">
             {TASK_TYPE_ORDER.map((t) => {
               const info = TASK_TYPES[t];
@@ -134,7 +132,7 @@ export default function TaskFormSheet({ isOpen, onClose, initialType, staffMembe
         </fieldset>
 
         <div>
-          <label htmlFor={titleId} className="mb-1.5 block text-sm font-medium text-main">
+          <label htmlFor={titleId} className="mb-1.5 block text-xs font-medium text-main">
             Title
           </label>
           <input
@@ -151,7 +149,7 @@ export default function TaskFormSheet({ isOpen, onClose, initialType, staffMembe
         </div>
 
         <div>
-          <label htmlFor={descriptionId} className="mb-1.5 block text-sm font-medium text-main">
+          <label htmlFor={descriptionId} className="mb-1.5 block text-xs font-medium text-main">
             Instructions <span className="font-normal text-sub">(optional)</span>
           </label>
           <textarea
@@ -159,13 +157,13 @@ export default function TaskFormSheet({ isOpen, onClose, initialType, staffMembe
             rows={3}
             value={formData.description}
             onChange={set("description")}
-            placeholder="Any detail the staff member needs…"
-            className={`${INPUT_CLASS} h-auto resize-none py-2.5`}
+            placeholder="Additional details for the operator…"
+            className={`${INPUT_CLASS} h-auto resize-none py-2`}
           />
         </div>
 
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium text-main">Priority</legend>
+          <legend className="mb-1.5 text-xs font-medium text-main">Priority</legend>
           <div className="grid grid-cols-4 gap-2">
             {PRIORITIES.map((p) => (
               <OptionCard key={p} name="task-priority" value={p} checked={formData.priority === p} onChange={() => setFormData((f) => ({ ...f, priority: p }))}>
@@ -175,31 +173,32 @@ export default function TaskFormSheet({ isOpen, onClose, initialType, staffMembe
           </div>
         </fieldset>
 
-       <select 
-        id={assignedId} 
-        value={formData.assignedTo} 
-        onChange={set("assignedTo")} 
-        className={`${INPUT_CLASS} cursor-pointer`}
-        >
-        <option value="">All Staff</option>
-        {actualStaff.map((s) => {
-            const isActive = s.isActive === true || s.status === "active" || s.status === "online";
-            return (
-            <option 
-                key={s._id} 
-                value={s._id}
-                title={isActive ? "Status: Active" : "Status: Offline"}
-            >
-                {isActive ? "🟢" : "🔴"} {s.name || s.username}
-            </option>
-            );
-        })}
-        </select>
+        <div>
+          <label htmlFor={assignedId} className="mb-1.5 block text-xs font-medium text-main">
+            Assignee
+          </label>
+          <select
+            id={assignedId}
+            value={formData.assignedTo}
+            onChange={set("assignedTo")}
+            className={`${INPUT_CLASS} cursor-pointer`}
+          >
+            <option value="">All Staff</option>
+            {actualStaff.map((s) => {
+              const isActive = s.isActive === true || s.status === "active" || s.status === "online";
+              return (
+                <option key={s._id} value={s._id}>
+                  {s.name || s.username} {isActive ? "(Active)" : "(Inactive)"}
+                </option>
+              );
+            })}
+          </select>
+        </div>
 
         {taskType === "scheduled" && (
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label htmlFor={dateId} className="mb-1.5 block text-sm font-medium text-main">
+              <label htmlFor={dateId} className="mb-1.5 block text-xs font-medium text-main">
                 Date
               </label>
               <input
@@ -212,7 +211,7 @@ export default function TaskFormSheet({ isOpen, onClose, initialType, staffMembe
               />
             </div>
             <div>
-              <label htmlFor={timeId} className="mb-1.5 block text-sm font-medium text-main">
+              <label htmlFor={timeId} className="mb-1.5 block text-xs font-medium text-main">
                 Time <span className="font-normal text-sub">(optional)</span>
               </label>
               <input

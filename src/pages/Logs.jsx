@@ -298,19 +298,16 @@ export default function Logs() {
   const hasExtraFilters = paymentFilter !== "all" || screenFilter !== "all";
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-24 font-body text-main">
+    <div className="space-y-5 font-body text-main">
       {/* Top Header */}
-      <div className="space-y-5 border-b border-border-divider/70 pb-5">
+      <div className="border-b border-border-divider pb-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="font-heading text-2xl font-bold tracking-tight text-main md:text-3xl">
-                Session Logs
-              </h1>
-            </div>
-            <p className="mt-1 text-xs text-sub sm:text-sm">
-              Track and search daily gaming sessions
-              {isOwnerOrAdmin ? ", revenue breakdown, and station occupancy." : "."}
+            <h1 className="font-heading text-2xl font-bold tracking-tight text-main">
+              Session Logs
+            </h1>
+            <p className="mt-0.5 text-xs text-sub">
+              Search completed gaming sessions{isOwnerOrAdmin ? " and revenue records." : "."}
             </p>
           </div>
 
@@ -556,21 +553,20 @@ export default function Logs() {
           </div>
 
           {/* Infinite Scroll Controller */}
-          <div ref={observerTarget} className="flex flex-col items-center justify-center py-6">
+          <div ref={observerTarget} className="flex flex-col items-center justify-center py-4">
             {loadingMore ? (
               <Loader variant="spinner" text="Loading more logs..." />
             ) : hasMore ? (
               <button
                 type="button"
                 onClick={loadMoreLogs}
-                className={`cursor-pointer rounded-xl border border-border-divider bg-card-panel px-5 py-2.5 text-xs font-semibold text-sub transition-colors hover:text-main ${FOCUS}`}
+                className={`cursor-pointer rounded-lg border border-border-divider bg-card-panel px-4 py-2 text-xs font-semibold text-sub transition-colors hover:text-main ${FOCUS}`}
               >
                 Load More ({allLogs.length - displayedLogs.length} remaining)
               </button>
             ) : (
-              <p className="flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest text-sub/60">
-                <Sparkle size={13} aria-hidden="true" className="text-primary-cyan" />
-                End of Session Logs
+              <p className="font-mono text-[11px] text-sub/60">
+                Showing all {allLogs.length} records
               </p>
             )}
           </div>

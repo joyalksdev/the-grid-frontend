@@ -69,11 +69,18 @@ function format12HourTime(timeStr) {
 
 function isGta6Booking(b) {
   return (
+    b.mode === "GTA 6" ||
     b.mode === "GTA6_Launch" ||
+    b.mode === "GTA6" ||
     Boolean(b.orderId) ||
     (Array.isArray(b.selectedGames) &&
       b.selectedGames.some((g) => /gta\s*(vi|6)|grand theft auto/i.test(g)))
   );
+}
+
+function formatBookingMode(mode) {
+  if (mode === "GTA6_Launch" || mode === "GTA6" || mode === "GTA 6") return "GTA 6";
+  return mode || "Single";
 }
 
 // History View Sub-Component
@@ -139,7 +146,7 @@ function HistoryView({ bookings, onUndo, onOpenRefund }) {
                   </div>
                   <p className="text-xs text-sub font-mono">
                     {item.station || item.screen?.name || "Station"} • {item.date} at{" "}
-                    {format12HourTime(item.startTime)} ({item.duration}m, {item.mode})
+                    {format12HourTime(item.startTime)} ({item.duration}m, {formatBookingMode(item.mode)})
                   </p>
                   {isRefunded && item.refundDetails?.refundAmount !== undefined && (
                     <p className="text-[11px] text-amber-400 font-mono">
@@ -579,68 +586,71 @@ export default function BookingsPage({ isStaff = false }) {
   }, [year, month, firstDayIndex, daysInMonth]);
 
   return (
-    <div className="mx-auto space-y-5 pb-24 font-body text-main px-4 sm:px-6">
+    <div className="space-y-5 font-body text-main">
       {/* Top Header & Layout Switcher */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pt-4 border-b border-border-divider pb-4">
+      <div className="flex flex-col justify-between gap-4 border-b border-border-divider pb-5 lg:flex-row lg:items-center">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-main">
-              Reservations &amp; Booking Command
-            </h1>
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-              <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Live Sync
-            </span>
-          </div>
-          <p className="text-xs text-sub mt-0.5">
-            Real-time GTA 6 WhatsApp locks, instant Fast2SMS pass triggers, UTR verification, and layout persistence.
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-main">
+            Bookings
+          </h1>
+          <p className="mt-0.5 text-xs text-sub">
+            Manage reservations, pending WhatsApp locks, check-ins, and refunds.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-auto">
-          {/* View Mode Switcher (Persisted in localStorage) */}
+        <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+          {/* View Mode Switcher */}
           <div
-            className="flex items-center rounded-xl border border-border-divider bg-card-panel p-1 shadow-sm"
+            className="flex items-center rounded-xl border border-border-divider bg-card-panel p-1"
             role="group"
             aria-label="Booking Layout Mode"
           >
             <button
               type="button"
               onClick={() => handleSetViewMode("column")}
-              title="Column / Card Grid View (Saved in browser)"
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                 viewMode === "column"
-                  ? "bg-primary-cyan text-app-bg font-bold shadow-sm"
+                  ? "bg-app-bg text-main ring-1 ring-border-divider"
                   : "text-sub hover:text-main"
               }`}
             >
-              <SquaresFour size={15} weight={viewMode === "column" ? "fill" : "regular"} />
-              <span>Column</span>
+              <SquaresFour
+                size={14}
+                weight={viewMode === "column" ? "fill" : "regular"}
+                className={viewMode === "column" ? "text-primary-cyan" : ""}
+              />
+              <span>Cards</span>
             </button>
             <button
               type="button"
               onClick={() => handleSetViewMode("list")}
-              title="Compact List / Row View (Saved in browser)"
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                 viewMode === "list"
-                  ? "bg-primary-cyan text-app-bg font-bold shadow-sm"
+                  ? "bg-app-bg text-main ring-1 ring-border-divider"
                   : "text-sub hover:text-main"
               }`}
             >
-              <ListBullets size={15} weight={viewMode === "list" ? "bold" : "regular"} />
-              <span>List</span>
+              <ListBullets
+                size={14}
+                weight={viewMode === "list" ? "bold" : "regular"}
+                className={viewMode === "list" ? "text-primary-cyan" : ""}
+              />
+              <span>Table</span>
             </button>
             <button
               type="button"
               onClick={() => handleSetViewMode("calendar")}
-              title="Monthly Calendar View (Saved in browser)"
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                 viewMode === "calendar"
-                  ? "bg-primary-cyan text-app-bg font-bold shadow-sm"
+                  ? "bg-app-bg text-main ring-1 ring-border-divider"
                   : "text-sub hover:text-main"
               }`}
             >
-              <CalendarBlank size={15} weight={viewMode === "calendar" ? "fill" : "regular"} />
+              <CalendarBlank
+                size={14}
+                weight={viewMode === "calendar" ? "fill" : "regular"}
+                className={viewMode === "calendar" ? "text-primary-cyan" : ""}
+              />
               <span>Calendar</span>
             </button>
           </div>
@@ -649,7 +659,7 @@ export default function BookingsPage({ isStaff = false }) {
             type="button"
             onClick={() => fetchBookings(false)}
             title="Refresh Bookings"
-            className={`flex size-9 items-center justify-center rounded-xl border border-border-divider bg-card-panel text-sub hover:border-primary-cyan/40 hover:text-primary-cyan transition-colors cursor-pointer ${FOCUS}`}
+            className={`grid size-9 cursor-pointer place-items-center rounded-lg border border-border-divider bg-card-panel text-sub transition-colors hover:border-primary-cyan/40 hover:text-primary-cyan ${FOCUS}`}
           >
             <ArrowsClockwise size={15} className={loading ? "animate-spin text-primary-cyan" : ""} />
           </button>
@@ -657,67 +667,67 @@ export default function BookingsPage({ isStaff = false }) {
           <button
             type="button"
             onClick={() => navigate("/booking/new")}
-            className={`flex h-9 items-center gap-1.5 rounded-xl bg-primary-cyan px-3.5 text-xs font-bold text-app-bg shadow-md hover:opacity-90 cursor-pointer ${FOCUS}`}
+            className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-primary-cyan px-3.5 text-xs font-bold text-app-bg transition-all hover:brightness-110 ${FOCUS}`}
           >
-            <Plus size={14} weight="bold" /> Create Booking
+            <Plus size={14} weight="bold" /> New Booking
           </button>
         </div>
       </div>
 
       {/* KPI Summary Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-2xl border border-border-divider bg-card-panel p-3.5 flex items-center justify-between">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="flex items-center justify-between rounded-xl border border-border-divider bg-card-panel p-3.5">
           <div>
-            <p className="text-[10px] font-mono uppercase tracking-wider text-sub">Total Bookings</p>
-            <p className="mt-1 text-xl font-bold font-mono text-main">{kpiStats.total}</p>
+            <p className="font-mono text-[10px] uppercase tracking-wider text-sub">Total Bookings</p>
+            <p className="mt-1 font-mono text-xl font-bold tabular-nums text-main">{kpiStats.total}</p>
           </div>
-          <div className="flex size-10 items-center justify-center rounded-xl bg-primary-cyan/10 border border-primary-cyan/20 text-primary-cyan">
-            <Calendar size={20} weight="duotone" />
+          <div className="grid size-9 place-items-center rounded-lg border border-primary-cyan/20 bg-primary-cyan/10 text-primary-cyan">
+            <Calendar size={18} weight="duotone" />
           </div>
         </div>
 
-        <div className="rounded-2xl border border-border-divider bg-card-panel p-3.5 flex items-center justify-between">
+        <div className="flex items-center justify-between rounded-xl border border-border-divider bg-card-panel p-3.5">
           <div>
-            <p className="text-[10px] font-mono uppercase tracking-wider text-sub">Active &amp; Confirmed</p>
-            <p className="mt-1 text-xl font-bold font-mono text-emerald-400">{kpiStats.activeCount}</p>
+            <p className="font-mono text-[10px] uppercase tracking-wider text-sub">Confirmed</p>
+            <p className="mt-1 font-mono text-xl font-bold tabular-nums text-available">{kpiStats.activeCount}</p>
           </div>
-          <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
-            <CheckCircle size={20} weight="duotone" />
+          <div className="grid size-9 place-items-center rounded-lg border border-available/20 bg-available/10 text-available">
+            <CheckCircle size={18} weight="duotone" />
           </div>
         </div>
 
         <button
           type="button"
           onClick={() => setActiveTab("pending_whatsapp")}
-          className={`rounded-2xl border p-3.5 flex items-center justify-between text-left transition-all cursor-pointer ${
+          className={`flex cursor-pointer items-center justify-between rounded-xl border p-3.5 text-left transition-colors ${
             kpiStats.pendingCount > 0
-              ? "border-amber-400/50 bg-amber-500/10 shadow-sm shadow-amber-500/10"
-              : "border-border-divider bg-card-panel"
+              ? "border-warning/50 bg-warning/10"
+              : "border-border-divider bg-card-panel hover:border-sub/50"
           }`}
         >
           <div>
-            <p className="text-[10px] font-mono uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+            <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-warning">
               Pending WhatsApp
               {kpiStats.pendingCount > 0 && (
-                <span className="size-2 rounded-full bg-amber-400 animate-ping" />
+                <span className="size-1.5 rounded-full bg-warning animate-pulse" />
               )}
             </p>
-            <p className="mt-1 text-xl font-bold font-mono text-amber-400">{kpiStats.pendingCount}</p>
+            <p className="mt-1 font-mono text-xl font-bold tabular-nums text-warning">{kpiStats.pendingCount}</p>
           </div>
-          <div className="flex size-10 items-center justify-center rounded-xl bg-amber-400/15 border border-amber-400/30 text-amber-400">
-            <WhatsappLogo size={20} weight="fill" />
+          <div className="grid size-9 place-items-center rounded-lg border border-warning/30 bg-warning/15 text-warning">
+            <WhatsappLogo size={18} weight="fill" />
           </div>
         </button>
 
-        <div className="rounded-2xl border border-border-divider bg-card-panel p-3.5 flex items-center justify-between">
+        <div className="flex items-center justify-between rounded-xl border border-border-divider bg-card-panel p-3.5">
           <div>
-            <p className="text-[10px] font-mono uppercase tracking-wider text-sub">Confirmed Revenue</p>
-            <p className="mt-1 text-xl font-bold font-mono text-available">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-sub">Revenue</p>
+            <p className="mt-1 font-mono text-xl font-bold tabular-nums text-available">
               {formatINR(kpiStats.confirmedRevenue)}
             </p>
           </div>
-          <div className="flex size-10 items-center justify-center rounded-xl bg-available/10 border border-available/20 text-available">
-            <CurrencyInr size={20} weight="bold" />
+          <div className="grid size-9 place-items-center rounded-lg border border-available/20 bg-available/10 text-available">
+            <CurrencyInr size={18} weight="bold" />
           </div>
         </div>
       </div>
@@ -1060,7 +1070,7 @@ export default function BookingsPage({ isStaff = false }) {
                       {/* Mode & Duration */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <div className="font-mono text-main font-semibold">
-                          {b.duration}m • {b.mode === "GTA6_Launch" ? "GTA 6 Launch" : b.mode}
+                          {b.duration}m • {formatBookingMode(b.mode)}
                         </div>
                         {b.extensionDuration > 0 && (
                           <span className="text-[10px] font-mono text-primary-cyan">
@@ -1290,7 +1300,7 @@ export default function BookingsPage({ isStaff = false }) {
                       <Clock size={13} className="text-primary-cyan" /> {format12HourTime(b.startTime)}
                     </span>
                     <span className="text-sub font-mono text-[11px]">
-                      {b.duration}m ({b.mode === "GTA6_Launch" ? "GTA 6" : b.mode})
+                      {b.duration}m ({formatBookingMode(b.mode)})
                       {b.extensionDuration ? ` +${b.extensionDuration}m` : ""}
                     </span>
                   </div>

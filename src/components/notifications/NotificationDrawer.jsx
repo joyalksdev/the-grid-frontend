@@ -12,7 +12,7 @@ import {
   CheckCircle,
   Clock,
   X,
-  ArrowRight,
+  ArrowUpRight,
   SlidersHorizontal,
 } from "@phosphor-icons/react";
 import { useNotifications } from "../../context/NotificationContext";
@@ -22,8 +22,11 @@ const TABS = [
   { id: "all", label: "All" },
   { id: "unread", label: "Unread" },
   { id: "bookings", label: "Bookings" },
-  { id: "updates", label: "Updates" },
+  { id: "updates", label: "Announcements" },
 ];
+
+const FOCUS =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan";
 
 function formatTimeAgo(dateStr) {
   if (!dateStr) return "";
@@ -40,44 +43,44 @@ function formatTimeAgo(dateStr) {
   return `${days}d ago`;
 }
 
-function getNotificationVisual(item) {
+function getNotificationMeta(item) {
   if (item.type === "booking_pending") {
     return {
       icon: Clock,
-      tone: "text-amber-400 bg-amber-400/10 border-amber-400/30",
-      badge: "GTA 6 Pending",
-      badgeClass: "text-amber-400 bg-amber-400/10 border-amber-400/30",
+      iconStyle: "border-warning/30 bg-warning/10 text-warning",
+      label: "Pending Booking",
+      labelStyle: "text-warning",
     };
   }
   if (item.type === "booking_confirmed") {
     return {
       icon: CheckCircle,
-      tone: "text-emerald-400 bg-emerald-400/10 border-emerald-400/30",
-      badge: "Confirmed",
-      badgeClass: "text-emerald-400 bg-emerald-400/10 border-emerald-400/30",
+      iconStyle: "border-available/30 bg-available/10 text-available",
+      label: "Confirmed",
+      labelStyle: "text-available",
     };
   }
   if (item.priority === "critical") {
     return {
       icon: WarningCircle,
-      tone: "text-rose-400 bg-rose-400/10 border-rose-400/30",
-      badge: "Critical Alert",
-      badgeClass: "text-rose-400 bg-rose-400/10 border-rose-400/30",
+      iconStyle: "border-occupied/30 bg-occupied/10 text-occupied",
+      label: "Urgent",
+      labelStyle: "text-occupied",
     };
   }
   if (item.type === "announcement" || item.priority === "important") {
     return {
       icon: Megaphone,
-      tone: "text-primary-cyan bg-primary-cyan/10 border-primary-cyan/30",
-      badge: item.priority === "important" ? "Important Update" : "Staff Update",
-      badgeClass: "text-primary-cyan bg-primary-cyan/10 border-primary-cyan/30",
+      iconStyle: "border-primary-cyan/30 bg-primary-cyan/10 text-primary-cyan",
+      label: "Announcement",
+      labelStyle: "text-primary-cyan",
     };
   }
   return {
     icon: CalendarCheck,
-    tone: "text-sub bg-app-bg border-border-divider",
-    badge: "System",
-    badgeClass: "text-sub bg-app-bg border-border-divider",
+    iconStyle: "border-border-divider bg-app-bg text-sub",
+    label: "Activity",
+    labelStyle: "text-sub",
   };
 }
 
@@ -99,12 +102,27 @@ export default function NotificationDrawer() {
 
   useEffect(() => {
     if (!isDrawerOpen) return;
+    const prevOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+
     function onKeyDown(e) {
       if (e.key === "Escape") closeDrawer();
     }
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.documentElement.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, [isDrawerOpen, closeDrawer]);
+
+  const counts = useMemo(() => {
+    return {
+      all: notifications.length,
+      unread: notifications.filter((n) => !n.isRead).length,
+      bookings: notifications.filter((n) => String(n.type || "").startsWith("booking")).length,
+      updates: notifications.filter((n) => n.type === "announcement").length,
+    };
+  }, [notifications]);
 
   const filtered = useMemo(() => {
     if (activeTab === "unread") {
@@ -134,54 +152,47 @@ export default function NotificationDrawer() {
   return createPortal(
     <AnimatePresence>
       {isDrawerOpen && (
-        <div className="fixed inset-0 z-[900] flex justify-end font-body">
+        <div
+          data-lenis-prevent
+          className="fixed inset-0 z-[900] flex justify-end font-body"
+        >
           {/* Backdrop */}
           <motion.div
             aria-hidden="true"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: reduceMotion ? 0 : 0.2 }}
+            transition={{ duration: reduceMotion ? 0 : 0.18 }}
             onClick={closeDrawer}
-            className="absolute inset-0 bg-black/65 backdrop-blur-xs"
+            className="absolute inset-0 bg-black/70 backdrop-blur-xs"
           />
 
-          {/* Right Slide-Over Drawer */}
+          {/* Slide-Over Panel */}
           <motion.aside
             role="dialog"
             aria-modal="true"
-            aria-label="Notifications Drawer"
+            aria-label="Notifications"
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={
               reduceMotion
                 ? { duration: 0 }
-                : { type: "spring", damping: 32, stiffness: 340 }
+                : { type: "spring", damping: 34, stiffness: 360 }
             }
-            className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-border-divider bg-card-panel text-main shadow-2xl"
+            className="relative z-10 flex h-dvh w-full max-w-md flex-col border-l border-border-divider bg-card-panel text-main shadow-2xl shadow-black/80"
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-border-divider px-5 py-4">
-              <div className="flex items-center gap-2.5">
-                <div className="grid size-9 place-items-center rounded-xl border border-primary-cyan/30 bg-primary-cyan/10 text-primary-cyan">
-                  <Bell size={18} weight="fill" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="font-heading text-base font-bold uppercase tracking-wide text-main">
-                      Notifications
-                    </h2>
-                    {unreadCount > 0 && (
-                      <span className="rounded-full bg-primary-cyan px-2 py-0.5 font-mono text-[10px] font-extrabold text-app-bg">
-                        {unreadCount} new
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-sub">
-                    Real-time GTA 6 slot locks &amp; staff updates
-                  </p>
-                </div>
+            <div className="flex items-center justify-between border-b border-border-divider px-5 py-3.5">
+              <div className="flex items-center gap-2">
+                <h2 className="font-heading text-base font-bold tracking-wide text-main">
+                  Notifications
+                </h2>
+                {unreadCount > 0 && (
+                  <span className="rounded-md border border-primary-cyan/30 bg-primary-cyan/15 px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none text-primary-cyan">
+                    {unreadCount}
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center gap-1.5">
@@ -189,114 +200,138 @@ export default function NotificationDrawer() {
                   <button
                     type="button"
                     onClick={markAllAsRead}
-                    title="Mark all as read"
-                    className="inline-flex items-center gap-1 rounded-lg border border-border-divider bg-app-bg px-2.5 py-1.5 text-[11px] font-semibold text-sub hover:text-primary-cyan cursor-pointer transition-colors"
+                    className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border-divider bg-app-bg px-2.5 text-xs font-semibold text-sub transition-colors hover:border-sub hover:text-main ${FOCUS}`}
                   >
-                    <Checks size={14} /> Read All
+                    <Checks size={14} className="text-primary-cyan" />
+                    <span>Mark all read</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={closeDrawer}
-                  aria-label="Close drawer"
-                  className="grid size-8 place-items-center rounded-lg text-sub hover:bg-app-bg hover:text-main cursor-pointer transition-colors"
+                  aria-label="Close notifications"
+                  className={`grid size-8 cursor-pointer place-items-center rounded-lg text-sub transition-colors hover:bg-app-bg hover:text-main ${FOCUS}`}
                 >
-                  <X size={18} />
+                  <X size={16} />
                 </button>
               </div>
             </div>
 
-            {/* Filter Tabs */}
-            <div className="flex items-center gap-1.5 border-b border-border-divider bg-app-bg/50 px-5 py-2.5 overflow-x-auto no-scrollbar">
-              {TABS.map((tab) => {
-                const active = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`rounded-lg px-3 py-1 text-xs font-semibold transition-all cursor-pointer shrink-0 ${
-                      active
-                        ? "bg-primary-cyan text-app-bg font-bold shadow-xs"
-                        : "text-sub hover:text-main"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
+            {/* Segmented Filter Tabs */}
+            <div className="border-b border-border-divider bg-app-bg/50 px-5 py-2.5">
+              <div className="grid grid-cols-4 gap-1 rounded-lg border border-border-divider bg-card-panel p-1">
+                {TABS.map((tab) => {
+                  const active = activeTab === tab.id;
+                  const count = counts[tab.id];
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`flex h-7 cursor-pointer items-center justify-center gap-1 rounded-md px-1.5 text-[11px] font-semibold transition-colors ${FOCUS} ${
+                        active
+                          ? "bg-app-bg text-main ring-1 ring-border-divider"
+                          : "text-sub hover:text-main"
+                      }`}
+                    >
+                      <span className="truncate">{tab.label}</span>
+                      {count > 0 && tab.id === "unread" && (
+                        <span className="font-mono text-[9px] font-bold text-primary-cyan">
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Notification List */}
-            <div className="flex-1 overflow-y-auto divide-y divide-border-divider/60 p-3 space-y-2">
+            {/* Feed */}
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain divide-y divide-border-divider/60">
               {filtered.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-16 text-center px-4">
-                  <Bell size={32} className="text-sub/50 mb-2" />
-                  <p className="text-sm font-bold text-main">All caught up!</p>
-                  <p className="text-xs text-sub mt-0.5">
-                    New GTA 6 WhatsApp bookings and staff updates will appear here in real time.
+                <div className="flex flex-col items-center justify-center px-6 py-20 text-center">
+                  <div className="mb-3 grid size-10 place-items-center rounded-xl border border-border-divider bg-app-bg text-sub">
+                    <Bell size={18} />
+                  </div>
+                  <p className="text-xs font-semibold text-main">No notifications</p>
+                  <p className="mt-0.5 text-[11px] text-sub">
+                    {activeTab === "unread"
+                      ? "You have no unread notifications."
+                      : "No activity in this category yet."}
                   </p>
                 </div>
               ) : (
                 filtered.map((item) => {
-                  const visual = getNotificationVisual(item);
-                  const Icon = visual.icon;
+                  const meta = getNotificationMeta(item);
+                  const Icon = meta.icon;
 
                   return (
                     <div
                       key={item._id}
                       onClick={() => handleItemClick(item)}
-                      className={`group relative rounded-xl border p-3.5 transition-all ${
-                        item.actionUrl ? "cursor-pointer" : ""
+                      className={`group relative flex items-start gap-3 px-5 py-3.5 transition-colors ${
+                        item.actionUrl || !item.isRead ? "cursor-pointer" : ""
                       } ${
                         !item.isRead
-                          ? "border-primary-cyan/30 bg-primary-cyan/[0.04] hover:bg-primary-cyan/[0.08]"
-                          : "border-border-divider/70 bg-app-bg/40 hover:border-border-divider"
+                          ? "bg-primary-cyan/[0.03] hover:bg-primary-cyan/[0.06]"
+                          : "hover:bg-app-bg/40"
                       }`}
                     >
+                      {/* Unread Left Accent Indicator */}
                       {!item.isRead && (
-                        <span className="absolute right-3.5 top-3.5 size-2 rounded-full bg-primary-cyan shadow-[0_0_8px_#00F5D4]" />
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-y-3 left-0 w-0.5 rounded-r-full bg-primary-cyan"
+                        />
                       )}
 
-                      <div className="flex items-start gap-3">
-                        <div
-                          className={`grid size-9 shrink-0 place-items-center rounded-xl border ${visual.tone}`}
-                        >
-                          <Icon size={18} weight="bold" />
-                        </div>
+                      <div
+                        className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border ${meta.iconStyle}`}
+                      >
+                        <Icon size={15} weight="bold" />
+                      </div>
 
-                        <div className="min-w-0 flex-1 pr-3">
-                          <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-1.5">
                             <span
-                              className={`rounded border px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase ${visual.badgeClass}`}
+                              className={`font-mono text-[10px] font-semibold uppercase tracking-wider ${meta.labelStyle}`}
                             >
-                              {visual.badge}
+                              {meta.label}
                             </span>
                             {item.metadata?.orderId && (
-                              <span className="rounded border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.2 font-mono text-[10px] font-bold text-amber-400">
+                              <span className="rounded border border-border-divider bg-app-bg px-1.5 py-0.5 font-mono text-[10px] font-semibold text-main">
                                 {item.metadata.orderId}
                               </span>
                             )}
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1.5">
                             <span className="font-mono text-[10px] text-sub">
                               {formatTimeAgo(item.createdAt)}
                             </span>
-                          </div>
-
-                          <h4 className="mt-1 text-xs font-bold text-main leading-snug">
-                            {item.title}
-                          </h4>
-                          <p className="mt-0.5 text-xs text-sub leading-relaxed">
-                            {item.message}
-                          </p>
-
-                          <div className="mt-2 flex items-center justify-between text-[10px] text-sub">
-                            <span>By {item.createdByName || "System"}</span>
-                            {item.actionUrl && (
-                              <span className="inline-flex items-center gap-1 font-semibold text-primary-cyan group-hover:translate-x-0.5 transition-transform">
-                                Open <ArrowRight size={11} />
-                              </span>
+                            {!item.isRead && (
+                              <span className="size-1.5 rounded-full bg-primary-cyan" />
                             )}
                           </div>
+                        </div>
+
+                        <h4 className="mt-1 text-xs font-semibold leading-snug text-main">
+                          {item.title}
+                        </h4>
+                        <p className="mt-0.5 text-xs leading-relaxed text-sub">
+                          {item.message}
+                        </p>
+
+                        <div className="mt-2 flex items-center justify-between text-[11px] text-sub">
+                          <span className="font-mono text-[10px]">
+                            {item.createdByName || "System"}
+                          </span>
+                          {item.actionUrl && (
+                            <span className="inline-flex items-center gap-0.5 font-semibold text-primary-cyan transition-transform group-hover:translate-x-0.5">
+                              View <ArrowUpRight size={11} weight="bold" />
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -305,19 +340,19 @@ export default function NotificationDrawer() {
               )}
             </div>
 
-            {/* Footer for Admin / Owner to open Dedicated Notifications Page */}
+            {/* Footer for Admin / Owner */}
             {isAdminOrOwner && (
-              <div className="border-t border-border-divider bg-app-bg/80 p-3.5">
+              <div className="shrink-0 border-t border-border-divider bg-card-panel px-5 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3">
                 <button
                   type="button"
                   onClick={() => {
                     closeDrawer();
                     navigate("/notifications");
                   }}
-                  className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary-cyan text-xs font-bold text-app-bg hover:opacity-90 cursor-pointer transition-opacity"
+                  className={`flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-divider bg-app-bg text-xs font-semibold text-main transition-colors hover:border-primary-cyan/40 hover:text-primary-cyan ${FOCUS}`}
                 >
-                  <SlidersHorizontal size={15} weight="bold" />
-                  Open Notification Center &amp; Broadcast Update
+                  <SlidersHorizontal size={14} />
+                  <span>Manage Broadcasts</span>
                 </button>
               </div>
             )}

@@ -114,18 +114,15 @@ export default function NotificationsPage() {
   }, [notifications, filterTab]);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-20 font-body text-main px-4 sm:px-6">
+    <div className="space-y-5 font-body text-main">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border-divider pb-5 pt-2">
+      <div className="flex flex-col justify-between gap-4 border-b border-border-divider pb-5 sm:flex-row sm:items-center">
         <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-primary-cyan/30 bg-primary-cyan/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-primary-cyan mb-1.5">
-            <Bell size={12} weight="fill" /> Admin &amp; Owner Control Center
-          </div>
-          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-wide text-main">
-            Notifications &amp; Staff Broadcasts
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-main">
+            Notifications & Broadcasts
           </h1>
-          <p className="text-xs text-sub mt-0.5">
-            Send real-time announcements or important popup modals to staff and monitor live GTA 6 booking alerts.
+          <p className="mt-0.5 text-xs text-sub">
+            Broadcast staff announcements and review system alerts.
           </p>
         </div>
 
@@ -133,9 +130,9 @@ export default function NotificationsPage() {
           <button
             type="button"
             onClick={markAllAsRead}
-            className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-xl border border-border-divider bg-card-panel px-3.5 py-2 text-xs font-bold text-main hover:border-primary-cyan/40 cursor-pointer transition-colors"
+            className="inline-flex h-9 cursor-pointer items-center gap-1.5 self-start rounded-lg border border-border-divider bg-card-panel px-3.5 text-xs font-semibold text-main transition-colors hover:border-primary-cyan/40 sm:self-auto"
           >
-            <Checks size={16} className="text-primary-cyan" />
+            <Checks size={15} className="text-primary-cyan" />
             Mark All Read ({unreadCount})
           </button>
         )}

@@ -2,17 +2,19 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
-  SquaresFour,
-  CheckSquare,
-  ClockCounterClockwise,
-  CalendarCheck,
+  Monitor,
+  CheckCircle,
+  Receipt,
+  CalendarBlank,
   GameController,
-  Calculator,
-  Gear,
+  Tag,
+  HardDrives,
   UserCircle,
   SignOut,
-  CaretDown,
+  CaretUpDown,
   Bell,
+  DotsNine,
+  Check,
 } from "@phosphor-icons/react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useAuth } from "../../context/AuthContext";
@@ -20,15 +22,21 @@ import { useNotifications } from "../../context/NotificationContext";
 import { notify } from "../../utils/toastController";
 import Sheet from "../ui/Sheet";
 import ConfirmModal from "../ui/ConfirmModal";
-import Tooltip from "../ui/Tooltip";
 
 const FOCUS =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan focus-visible:ring-offset-1 focus-visible:ring-offset-app-bg";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan";
 
-// Custom Avatar Component with Letter Fallback
+const FALLBACK_STYLES = [
+  "bg-primary-cyan/15 text-primary-cyan border-primary-cyan/30",
+  "bg-tournament-primary/15 text-tournament-primary border-tournament-primary/30",
+  "bg-warning/15 text-warning border-warning/30",
+  "bg-available/15 text-available border-available/30",
+];
+
 function UserAvatar({ src, name, className = "" }) {
   const [error, setError] = useState(false);
-  const initial = name ? name.charAt(0).toUpperCase() : "?";
+
+  useEffect(() => setError(false), [src]);
 
   if (src && !error) {
     return (
@@ -41,55 +49,61 @@ function UserAvatar({ src, name, className = "" }) {
     );
   }
 
-  const colors = [
-    "bg-rose-500/20 text-rose-500 border-rose-500/30",
-    "bg-emerald-500/20 text-emerald-500 border-emerald-500/30",
-    "bg-blue-500/20 text-blue-500 border-blue-500/30",
-    "bg-amber-500/20 text-amber-500 border-amber-500/30",
-    "bg-fuchsia-500/20 text-fuchsia-500 border-fuchsia-500/30",
-    "bg-primary-cyan/20 text-primary-cyan border-primary-cyan/30",
-  ];
-  const colorClass = colors[name ? name.charCodeAt(0) % colors.length : 0];
+  const initial = name ? name.charAt(0).toUpperCase() : "?";
+  const colorClass = FALLBACK_STYLES[name ? name.charCodeAt(0) % FALLBACK_STYLES.length : 0];
 
   return (
-    <div className={`flex items-center justify-center font-bold border ${colorClass} ${className}`}>
+    <div
+      className={`flex items-center justify-center border font-mono font-bold ${colorClass} ${className}`}
+    >
       {initial}
     </div>
   );
 }
 
-function AccountCard({ photoUrl, displayName, roleBadgeClass, role }) {
+function AccountCard({ photoUrl, displayName, userHandle, roleBadgeClass, role }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-border-divider/80 bg-app-bg/80 p-2.5 backdrop-blur-md">
-      <UserAvatar
-        src={photoUrl}
-        name={displayName}
-        className="size-10 shrink-0 overflow-hidden rounded-lg border-border-divider/80 bg-card-panel shadow-xs"
-      />
-      <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
-        <span className="truncate text-sm font-bold tracking-tight text-main leading-none">
-          {displayName}
+    <div className="flex items-center gap-3 rounded-xl border border-border-divider bg-app-bg p-3">
+      <div className="relative shrink-0">
+        <UserAvatar
+          src={photoUrl}
+          name={displayName}
+          className="size-10 shrink-0 overflow-hidden rounded-full text-xs"
+        />
+        <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-app-bg bg-available" />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col justify-center">
+        <div className="flex items-center gap-1.5">
+          <span className="truncate text-xs font-semibold text-main leading-tight">
+            {displayName}
+          </span>
+          <span className={roleBadgeClass}>{role}</span>
+        </div>
+        <span className="mt-0.5 truncate font-mono text-[10px] text-sub leading-tight">
+          {userHandle}
         </span>
-        <span className={`${roleBadgeClass} mt-0.5 self-start`}>{role}</span>
       </div>
     </div>
   );
 }
 
-function AccountActions({ onNavigate, onLogoutRequest }) {
+function AccountActions({ isProfileActive, onNavigate, onLogoutRequest }) {
   return (
     <div className="mt-1.5 space-y-0.5 pt-1">
       <Link
         to="/profile"
         onClick={onNavigate}
-        className={`group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-sub transition-all duration-150 hover:bg-app-bg/80 hover:text-main ${FOCUS}`}
+        className={`group flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium text-sub transition-colors duration-150 hover:bg-app-bg hover:text-main ${FOCUS}`}
       >
-        <UserCircle
-          size={18}
-          aria-hidden="true"
-          className="shrink-0 text-sub transition-colors group-hover:text-primary-cyan"
-        />
-        <span>My Account</span>
+        <span className="flex items-center gap-2.5">
+          <UserCircle
+            size={16}
+            aria-hidden="true"
+            className="shrink-0 text-sub transition-colors group-hover:text-primary-cyan"
+          />
+          <span>Account Settings</span>
+        </span>
+        {isProfileActive && <Check size={12} className="text-primary-cyan" />}
       </Link>
 
       <div className="my-1 border-t border-border-divider/60" />
@@ -97,13 +111,9 @@ function AccountActions({ onNavigate, onLogoutRequest }) {
       <button
         type="button"
         onClick={onLogoutRequest}
-        className={`group flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-occupied transition-all duration-150 hover:bg-occupied/10 ${FOCUS}`}
+        className={`group flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-occupied transition-colors duration-150 hover:bg-occupied/10 ${FOCUS}`}
       >
-        <SignOut
-          size={18}
-          aria-hidden="true"
-          className="shrink-0 transition-transform group-hover:-translate-x-0.5"
-        />
+        <SignOut size={16} aria-hidden="true" className="shrink-0" />
         <span>Sign Out</span>
       </button>
     </div>
@@ -112,7 +122,7 @@ function AccountActions({ onNavigate, onLogoutRequest }) {
 
 export default function Navbar() {
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
-  const [accountSheetOpen, setAccountSheetOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
 
   const dropdownRef = useRef(null);
@@ -147,7 +157,7 @@ export default function Navbar() {
 
   useEffect(() => {
     setProfileDropdownOpen(false);
-    setAccountSheetOpen(false);
+    setMobileMenuOpen(false);
   }, [location.pathname]);
 
   const handleLogout = async () => {
@@ -157,26 +167,32 @@ export default function Navbar() {
   };
 
   const navItems = [
-    { label: "Dashboard", path: "/", icon: SquaresFour },
-    { label: "Booking", path: "/booking", icon: CalendarCheck },
+    { label: "Stations", path: "/", icon: Monitor },
+    { label: "Bookings", path: "/booking", icon: CalendarBlank },
+    { label: "Logs", path: "/logs", icon: Receipt },
+    { label: "Tasks", path: "/tasks", icon: CheckCircle },
     { label: "Games", path: "/games", icon: GameController },
-    { label: "Tasks", path: "/tasks", icon: CheckSquare },
-    { label: "Logs", path: "/logs", icon: ClockCounterClockwise },
-    { label: "Rates", path: "/pricing", icon: Calculator },
+    { label: "Hardware", path: "/hardware", icon: HardDrives },
+    { label: "Rates", path: "/pricing", icon: Tag },
   ];
 
-  if (isAdmin) {
-    navItems.push({ label: "Settings", path: "/settings", icon: Gear });
-  }
+  const mobilePrimaryTabs = navItems.slice(0, 4);
+  const mobileDrawerItems = [
+    ...navItems.slice(4),
+    { label: "Account Settings", path: "/profile", icon: UserCircle },
+  ];
 
   const isActive = (path) =>
     path === "/" ? location.pathname === "/" : location.pathname.startsWith(path);
 
-  const displayName = user?.name || user?.username || "Staff";
+  const isMoreActive = mobileDrawerItems.some((item) => isActive(item.path));
+
+  const displayName = user?.name || user?.username || "Operator";
+  const userHandle = user?.username ? `@${user.username}` : user?.email || user?.userId || "operator";
   const role = user?.role || "staff";
   const photoUrl = user?.photoUrl;
 
-  const roleBadgeClass = `font-mono text-[9px] uppercase tracking-wider font-bold px-1.5 py-[1px] rounded border ${
+  const roleBadgeClass = `font-mono text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded border leading-none ${
     isAdmin
       ? "bg-primary-cyan/10 text-primary-cyan border-primary-cyan/30"
       : "bg-card-panel text-sub border-border-divider"
@@ -184,80 +200,81 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 hidden h-14 w-full select-none border-b border-border-divider/80 bg-app-bg/85 font-body backdrop-blur-xl lg:block">
+      {/* Desktop Top Header */}
+      <header className="sticky top-0 z-40 hidden h-14 w-full select-none border-b border-border-divider/80 bg-app-bg/90 font-body backdrop-blur-xl lg:block">
         <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-6 lg:px-8">
-          <Link to="/" className={`group flex items-center gap-3 rounded-lg ${FOCUS}`}>
+          <Link to="/" className={`group flex items-center gap-2.5 rounded-lg ${FOCUS}`}>
             <img
               src="/logo.png"
-              alt="Logo"
+              alt="The Grid"
               width={28}
               height={28}
               fetchPriority="high"
-              className="h-7 w-auto shrink-0 object-contain transition-transform duration-300 ease-out group-hover:scale-105"
+              className="h-7 w-auto shrink-0 object-contain"
             />
             <div className="flex flex-col justify-center leading-none">
-              <span translate="no" className="font-logo text-sm font-bold uppercase tracking-wider text-main">
+              <span
+                translate="no"
+                className="font-logo text-sm font-bold uppercase tracking-wider text-main"
+              >
                 THE <span className="text-primary-cyan">GRID</span>
               </span>
-              <span className="mt-0.5 font-heading text-[9px] font-bold uppercase tracking-[0.2em] text-sub">
-                GAMING LOUNGE
+              <span className="mt-0.5 font-mono text-[9px] font-medium uppercase tracking-widest text-sub">
+                Operator Console
               </span>
             </div>
           </Link>
 
           <nav
             aria-label="Desktop Navigation"
-            className="flex items-center gap-1.5 rounded-xl border border-border-divider/60 bg-card-panel/40 p-1 shadow-xs"
+            className="flex items-center gap-1 rounded-xl border border-border-divider/70 bg-card-panel/60 p-1"
           >
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = isActive(item.path);
 
               return (
-                <Tooltip key={item.path} content={item.label} position="bottom" delay={0.3}>
-                  <Link
-                    to={item.path}
-                    aria-current={active ? "page" : undefined}
-                    className={`relative flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold tracking-wide transition-all duration-200 ${FOCUS} ${
-                      active
-                        ? "bg-app-bg text-main shadow-xs ring-1 ring-border-divider/80"
-                        : "text-sub hover:bg-card-panel/60 hover:text-main"
-                    }`}
-                  >
-                    <Icon
-                      size={16}
-                      aria-hidden="true"
-                      weight={active ? "bold" : "regular"}
-                      className={active ? "text-primary-cyan" : "text-sub"}
-                    />
-                    <span>{item.label}</span>
-                  </Link>
-                </Tooltip>
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  aria-current={active ? "page" : undefined}
+                  className={`relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors duration-150 ${FOCUS} ${
+                    active
+                      ? "bg-app-bg font-semibold text-main ring-1 ring-border-divider"
+                      : "text-sub hover:bg-app-bg/50 hover:text-main"
+                  }`}
+                >
+                  <Icon
+                    size={15}
+                    aria-hidden="true"
+                    weight={active ? "bold" : "regular"}
+                    className={active ? "text-primary-cyan" : "text-sub"}
+                  />
+                  <span>{item.label}</span>
+                </Link>
               );
             })}
           </nav>
 
           <div className="flex items-center gap-2.5">
-            {/* Notification Bell with Unread Badge */}
-            <Tooltip content="Notifications" position="bottom" delay={0.2}>
-              <button
-                type="button"
-                onClick={openDrawer}
-                aria-label="Open notifications"
-                className={`relative grid size-9 cursor-pointer place-items-center rounded-xl border border-border-divider/80 bg-card-panel/80 text-sub transition-all hover:border-primary-cyan/40 hover:text-primary-cyan ${FOCUS}`}
-              >
-                <Bell
-                  size={18}
-                  weight={unreadCount > 0 ? "fill" : "regular"}
-                  className={unreadCount > 0 ? "text-primary-cyan" : ""}
-                />
-                {unreadCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-primary-cyan px-1 font-mono text-[10px] font-extrabold text-app-bg shadow-[0_0_10px_#00F5D4]">
-                    {unreadCount > 99 ? "99+" : unreadCount}
-                  </span>
-                )}
-              </button>
-            </Tooltip>
+            <button
+              type="button"
+              onClick={openDrawer}
+              aria-label="Open notifications"
+              title="Notifications"
+              className={`relative grid size-9 cursor-pointer place-items-center rounded-xl border border-border-divider bg-card-panel text-sub transition-colors hover:border-primary-cyan/40 hover:text-primary-cyan ${FOCUS}`}
+            >
+              <Bell
+                size={16}
+                weight={unreadCount > 0 ? "fill" : "regular"}
+                className={unreadCount > 0 ? "text-primary-cyan" : ""}
+              />
+              {unreadCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary-cyan px-1 font-mono text-[9px] font-bold text-app-bg">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </button>
 
             <div className="relative" ref={dropdownRef}>
               <button
@@ -266,21 +283,28 @@ export default function Navbar() {
                 onClick={() => setProfileDropdownOpen((open) => !open)}
                 aria-expanded={profileDropdownOpen}
                 aria-controls="profile-menu"
-                className={`group flex cursor-pointer items-center gap-2.5 rounded-xl border border-border-divider/80 bg-card-panel/80 p-1 pl-1.5 transition-all duration-150 hover:border-sub/60 ${FOCUS}`}
+                className={`group flex h-9 cursor-pointer items-center gap-2.5 rounded-xl border border-border-divider bg-card-panel pl-1.5 pr-2.5 text-left transition-colors duration-150 hover:border-sub/60 ${FOCUS}`}
               >
-                <UserAvatar
-                  src={photoUrl}
-                  name={displayName}
-                  className="size-7 shrink-0 overflow-hidden rounded-lg border-border-divider/80 bg-app-bg"
-                />
-                <span className="max-w-28 truncate text-xs font-bold text-main">{displayName}</span>
-                <CaretDown
-                  size={12}
-                  weight="bold"
+                <div className="relative shrink-0">
+                  <UserAvatar
+                    src={photoUrl}
+                    name={displayName}
+                    className="size-7 shrink-0 overflow-hidden rounded-full text-xs"
+                  />
+                  <span className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full border border-card-panel bg-available" />
+                </div>
+                <div className="min-w-0 max-w-28 leading-tight">
+                  <p className="truncate text-xs font-semibold text-main">
+                    {displayName}
+                  </p>
+                  <p className="truncate font-mono text-[10px] text-sub">
+                    {userHandle}
+                  </p>
+                </div>
+                <CaretUpDown
+                  size={13}
                   aria-hidden="true"
-                  className={`mr-1.5 shrink-0 text-sub transition-transform duration-200 ${
-                    profileDropdownOpen ? "rotate-180 text-main" : ""
-                  }`}
+                  className="shrink-0 text-sub transition-colors group-hover:text-main"
                 />
               </button>
 
@@ -288,20 +312,22 @@ export default function Navbar() {
                 {profileDropdownOpen && (
                   <motion.div
                     id="profile-menu"
-                    initial={{ opacity: 0, scale: 0.96, y: -6 }}
+                    initial={{ opacity: 0, scale: 0.96, y: -4 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.96, y: -6 }}
+                    exit={{ opacity: 0, scale: 0.96, y: -4 }}
                     transition={{ duration: reduceMotion ? 0 : 0.12, ease: "easeOut" }}
                     style={{ transformOrigin: "top right" }}
-                    className="absolute right-0 z-50 mt-2 w-60 rounded-xl border border-border-divider/80 bg-card-panel/95 p-1.5 shadow-2xl shadow-black/60 backdrop-blur-xl"
+                    className="absolute right-0 z-50 mt-2 w-60 rounded-xl border border-border-divider bg-card-panel p-1.5 shadow-2xl shadow-black/70"
                   >
                     <AccountCard
                       photoUrl={photoUrl}
                       displayName={displayName}
+                      userHandle={userHandle}
                       roleBadgeClass={roleBadgeClass}
                       role={role}
                     />
                     <AccountActions
+                      isProfileActive={location.pathname === "/profile"}
                       onNavigate={() => setProfileDropdownOpen(false)}
                       onLogoutRequest={() => {
                         setProfileDropdownOpen(false);
@@ -316,46 +342,61 @@ export default function Navbar() {
         </div>
       </header>
 
-      {/* Mobile Top Header Bar with Notification Bell */}
+      {/* Mobile Top Header Bar */}
       <header className="sticky top-0 z-40 flex h-13 w-full items-center justify-between border-b border-border-divider/80 bg-app-bg/90 px-4 backdrop-blur-xl lg:hidden">
         <Link to="/" className="flex items-center gap-2.5">
           <img
             src="/logo.png"
-            alt="Logo"
+            alt="The Grid"
             width={24}
             height={24}
             className="h-6 w-auto object-contain"
           />
-          <span translate="no" className="font-logo text-xs font-bold uppercase tracking-wider text-main">
+          <span
+            translate="no"
+            className="font-logo text-xs font-bold uppercase tracking-wider text-main"
+          >
             THE <span className="text-primary-cyan">GRID</span>
           </span>
         </Link>
 
-        <button
-          type="button"
-          onClick={openDrawer}
-          aria-label="Open notifications"
-          className={`relative grid size-9 cursor-pointer place-items-center rounded-xl border border-border-divider/80 bg-card-panel/80 text-sub transition-colors hover:text-primary-cyan ${FOCUS}`}
-        >
-          <Bell
-            size={18}
-            weight={unreadCount > 0 ? "fill" : "regular"}
-            className={unreadCount > 0 ? "text-primary-cyan" : ""}
-          />
-          {unreadCount > 0 && (
-            <span className="absolute -right-1 -top-1 flex min-w-[17px] h-[17px] items-center justify-center rounded-full bg-primary-cyan px-1 font-mono text-[9px] font-extrabold text-app-bg">
-              {unreadCount > 99 ? "99+" : unreadCount}
-            </span>
-          )}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={openDrawer}
+            aria-label="Open notifications"
+            className={`relative grid size-8 cursor-pointer place-items-center rounded-lg border border-border-divider bg-card-panel text-sub transition-colors hover:text-primary-cyan ${FOCUS}`}
+          >
+            <Bell
+              size={16}
+              weight={unreadCount > 0 ? "fill" : "regular"}
+              className={unreadCount > 0 ? "text-primary-cyan" : ""}
+            />
+            {unreadCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary-cyan px-1 font-mono text-[9px] font-bold text-app-bg">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            )}
+          </button>
+
+          <Link to="/profile" aria-label="My Profile" className={`relative rounded-full ${FOCUS}`}>
+            <UserAvatar
+              src={photoUrl}
+              name={displayName}
+              className="size-8 rounded-full text-xs"
+            />
+            <span className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full border border-app-bg bg-available" />
+          </Link>
+        </div>
       </header>
 
+      {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile Navigation Bar"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-border-divider/60 bg-app-bg/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-2xl select-none shadow-[0_-8px_30px_rgba(0,0,0,0.4)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border-divider/80 bg-app-bg/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl select-none lg:hidden"
       >
         <div className="mx-auto flex max-w-md items-center justify-between gap-1">
-          {navItems.slice(0, 5).map((item) => {
+          {mobilePrimaryTabs.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.path);
 
@@ -364,67 +405,119 @@ export default function Navbar() {
                 key={item.path}
                 to={item.path}
                 aria-current={active ? "page" : undefined}
-                className={`relative flex flex-1 flex-col items-center justify-center gap-1 rounded-xl py-1.5 transition-colors ${FOCUS} ${
-                  active ? "font-bold text-primary-cyan" : "text-sub hover:text-main"
+                className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1.5 transition-colors ${FOCUS} ${
+                  active ? "font-semibold text-primary-cyan" : "text-sub hover:text-main"
                 }`}
               >
                 {active && (
                   <motion.div
                     layoutId="mobileActiveTabStaff"
-                    className="absolute inset-0 rounded-xl bg-primary-cyan/10"
-                    transition={{ type: "spring", bounce: 0.2, duration: 0.5 }}
+                    className="absolute inset-0 rounded-lg bg-primary-cyan/10"
+                    transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}
                   />
                 )}
-                <Icon size={20} weight={active ? "fill" : "regular"} className="z-10" aria-hidden="true" />
-                <span className="z-10 text-[9px] font-medium tracking-wide">{item.label}</span>
+                <Icon
+                  size={19}
+                  weight={active ? "fill" : "regular"}
+                  className="z-10"
+                  aria-hidden="true"
+                />
+                <span className="z-10 text-[10px] tracking-tight">{item.label}</span>
               </Link>
             );
           })}
 
           <button
             type="button"
-            onClick={() => setAccountSheetOpen(true)}
-            aria-label="Account Settings"
-            className={`relative flex flex-1 flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-sub transition-colors hover:text-main ${FOCUS}`}
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="More navigation options"
+            className={`relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg py-1.5 transition-colors ${FOCUS} ${
+              isMoreActive || mobileMenuOpen
+                ? "font-semibold text-primary-cyan"
+                : "text-sub hover:text-main"
+            }`}
           >
-            <UserAvatar
-              src={photoUrl}
-              name={displayName}
-              className="size-[20px] shrink-0 overflow-hidden rounded-full border-border-divider/80 bg-card-panel shadow-xs"
+            {isMoreActive && (
+              <motion.div
+                layoutId="mobileActiveTabStaff"
+                className="absolute inset-0 rounded-lg bg-primary-cyan/10"
+                transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}
+              />
+            )}
+            <DotsNine
+              size={19}
+              weight={isMoreActive ? "bold" : "regular"}
+              className="z-10"
+              aria-hidden="true"
             />
-            <span className="text-[9px] font-medium tracking-wide">Profile</span>
+            <span className="z-10 text-[10px] tracking-tight">More</span>
           </button>
         </div>
       </nav>
 
+      {/* Mobile More Menu Sheet */}
       <Sheet
-        isOpen={accountSheetOpen}
-        onClose={() => setAccountSheetOpen(false)}
-        title="Account Settings"
+        isOpen={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+        title="Workspace Menu"
       >
-        <div className="space-y-2 p-1">
+        <div className="space-y-4">
           <AccountCard
             photoUrl={photoUrl}
             displayName={displayName}
+            userHandle={userHandle}
             roleBadgeClass={roleBadgeClass}
             role={role}
           />
-          <AccountActions
-            onNavigate={() => setAccountSheetOpen(false)}
-            onLogoutRequest={() => {
-              setAccountSheetOpen(false);
-              setLogoutModalOpen(true);
-            }}
-          />
+
+          <div className="grid grid-cols-2 gap-2">
+            {mobileDrawerItems.map((item) => {
+              const Icon = item.icon;
+              const active = isActive(item.path);
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`flex items-center gap-2.5 rounded-xl border p-3 text-xs font-semibold transition-colors ${FOCUS} ${
+                    active
+                      ? "border-primary-cyan/40 bg-primary-cyan/10 text-primary-cyan"
+                      : "border-border-divider bg-app-bg/60 text-main hover:border-sub/50"
+                  }`}
+                >
+                  <Icon
+                    size={17}
+                    weight={active ? "fill" : "regular"}
+                    className={active ? "text-primary-cyan" : "text-sub"}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+
+          <div className="border-t border-border-divider pt-3">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setLogoutModalOpen(true);
+              }}
+              className={`flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-occupied/25 bg-occupied/10 px-3 text-xs font-semibold text-occupied transition-colors hover:bg-occupied/20 ${FOCUS}`}
+            >
+              <SignOut size={16} aria-hidden="true" />
+              <span>Sign Out</span>
+            </button>
+          </div>
         </div>
       </Sheet>
 
-      <ConfirmModal 
+      <ConfirmModal
         isOpen={logoutModalOpen}
         onClose={() => setLogoutModalOpen(false)}
         onConfirm={handleLogout}
         title="Sign Out"
-        message="Are you sure you want to sign out of your account? You will need to log back in to access the lounge system."
+        message="Are you sure you want to sign out of your account?"
         confirmText="Sign Out"
         danger={true}
       />

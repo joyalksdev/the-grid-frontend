@@ -34,8 +34,9 @@ const MODE_METADATA = {
   Triple: { label: "Triple", detail: "3 Players", tag: "Trio" },
   Big: { label: "Big Mode", detail: "4 Players", tag: "Squad" },
   SimDrive: { label: "SimDrive", detail: "Racing Rig", tag: "Wheel" },
-  GTA6: { label: "GTA 6 Special", detail: "Launch Pass", tag: "VIP" },
-  GTA6_Launch: { label: "GTA 6 Special", detail: "Launch Pass", tag: "VIP" },
+  "GTA 6": { label: "GTA 6", detail: "1 Player", tag: "PS5", isGta6: true },
+  GTA6: { label: "GTA 6", detail: "1 Player", tag: "PS5", isGta6: true },
+  GTA6_Launch: { label: "GTA 6", detail: "1 Player", tag: "PS5", isGta6: true },
 };
 
 function getModeMeta(modeKey) {
@@ -602,6 +603,7 @@ export default function CreateBookingModal({ isOpen, onClose, onBookingCreated }
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
             {dynamicModes.map((m) => {
               const isSelected = formData.mode === m.value;
+              const isGta = m.isGta6 || m.value === "GTA 6";
               return (
                 <button
                   key={m.value}
@@ -609,12 +611,28 @@ export default function CreateBookingModal({ isOpen, onClose, onBookingCreated }
                   onClick={() => handleSelectMode(m.value)}
                   className={`flex flex-col items-center justify-center rounded-xl border p-2 text-center transition-all cursor-pointer ${
                     isSelected
-                      ? "border-primary-cyan bg-primary-cyan/15 text-primary-cyan font-bold"
+                      ? isGta
+                        ? "border-fuchsia-500 bg-fuchsia-500/15 text-fuchsia-300 font-bold"
+                        : "border-primary-cyan bg-primary-cyan/15 text-primary-cyan font-bold"
+                      : isGta
+                      ? "border-fuchsia-500/30 bg-fuchsia-500/5 text-sub hover:border-fuchsia-500/60 hover:text-main"
                       : "border-border-divider bg-app-bg text-sub hover:border-border-divider/80 hover:text-main"
                   }`}
                 >
                   <span className="text-[10px] font-mono uppercase opacity-75">{m.tag}</span>
-                  <span className="text-xs font-semibold mt-0.5">{m.label}</span>
+                  <span className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold">
+                    {isGta && (
+                      <img
+                        src="/gta-6-logo.png"
+                        alt="GTA 6"
+                        className="h-3.5 w-auto object-contain"
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                        }}
+                      />
+                    )}
+                    <span>{m.label}</span>
+                  </span>
                   <span className="text-[9px] text-sub">{m.detail}</span>
                 </button>
               );

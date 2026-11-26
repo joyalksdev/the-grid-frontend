@@ -172,31 +172,26 @@ export default function AnalyticsDashboard() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-24 font-body text-main">
+    <div className="space-y-6 font-body text-main">
       {/* Top Header */}
-      <div className="flex flex-col gap-4 border-b border-border-divider/80 pb-5 md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-4 border-b border-border-divider pb-5 md:flex-row md:items-center md:justify-between">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="font-heading text-2xl font-bold tracking-tight text-main md:text-3xl">
-              Business Analytics
-            </h1>
-            <span className="flex items-center gap-1 rounded-full border border-primary-cyan/30 bg-primary-cyan/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-primary-cyan shadow-sm">
-              <Sparkle size={12} weight="fill" /> Owner Control
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-sub sm:text-sm">
-            Monitor lounge revenue, live console states, station occupancy, and peak gaming hours.
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-main">
+            Analytics
+          </h1>
+          <p className="mt-0.5 text-xs text-sub">
+            Revenue performance, station utilization, and operational metrics.
           </p>
         </div>
 
         {/* Toolbar Controls */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative min-w-[150px] flex-1 sm:flex-initial">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[140px] flex-1 sm:flex-initial">
             <select
               id={rangeSelectId}
               value={selectedRange}
               onChange={(e) => setSelectedRange(e.target.value)}
-              className={`h-10 w-full appearance-none cursor-pointer rounded-xl border border-border-divider/80 bg-card-panel pl-3.5 pr-9 font-mono text-xs font-semibold text-main transition-colors hover:border-sub ${FOCUS_RING}`}
+              className={`h-9 w-full appearance-none cursor-pointer rounded-lg border border-border-divider bg-card-panel pl-3 pr-8 font-mono text-xs font-semibold text-main transition-colors hover:border-sub ${FOCUS_RING}`}
             >
               {RANGES.map((r) => (
                 <option key={r.value} value={r.value}>
@@ -204,24 +199,24 @@ export default function AnalyticsDashboard() {
                 </option>
               ))}
             </select>
-            <CaretDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sub" />
+            <CaretDown size={13} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-sub" />
           </div>
 
           <button
             type="button"
             onClick={fetchAnalyticsData}
-            className={`grid size-10 place-items-center rounded-xl border border-border-divider/80 bg-card-panel text-sub transition-colors hover:border-sub hover:text-main cursor-pointer ${FOCUS_RING}`}
+            className={`grid size-9 cursor-pointer place-items-center rounded-lg border border-border-divider bg-card-panel text-sub transition-colors hover:border-sub hover:text-main ${FOCUS_RING}`}
             title="Refresh analytics data"
           >
-            <ArrowClockwise size={18} />
+            <ArrowClockwise size={16} />
           </button>
 
           <button
             type="button"
             onClick={handleExportFullReport}
-            className={`flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-main px-4 font-mono text-xs font-bold text-app-bg shadow-sm transition-colors hover:bg-main/90 ${FOCUS_RING}`}
+            className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-primary-cyan px-3.5 font-mono text-xs font-bold text-app-bg transition-all hover:brightness-110 ${FOCUS_RING}`}
           >
-            <DownloadSimple size={16} weight="bold" />
+            <DownloadSimple size={15} weight="bold" />
             <span>Export CSV</span>
           </button>
         </div>

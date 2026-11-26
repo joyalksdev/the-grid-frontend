@@ -7,7 +7,7 @@ import {
   useDragControls,
   useReducedMotion,
 } from "framer-motion";
-import { PiX } from "react-icons/pi";
+import { X } from "@phosphor-icons/react";
 
 /* ---------- Shared styles ---------- */
 
@@ -16,18 +16,25 @@ export const FOCUS =
 
 // 16px on mobile so iOS Safari doesn't zoom the page on focus
 export const INPUT_CLASS =
-  "h-11 w-full rounded-lg border border-border-divider bg-app-bg px-3 text-base text-main placeholder:text-sub/70 transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:border-primary-cyan focus-visible:ring-2 focus-visible:ring-primary-cyan/40 sm:text-sm";
+  "h-10 w-full rounded-lg border border-border-divider bg-app-bg px-3 text-base text-main placeholder:text-sub/60 transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:border-primary-cyan focus-visible:ring-1 focus-visible:ring-primary-cyan/40 sm:text-xs";
 
-export const PRIMARY_BTN = `flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-main text-sm font-semibold text-app-bg cursor-pointer touch-manipulation transition-colors duration-150 motion-reduce:transition-none hover:bg-main/90 disabled:cursor-not-allowed disabled:opacity-50 sm:h-11 ${FOCUS} focus-visible:ring-offset-2 focus-visible:ring-offset-card-panel`;
+export const PRIMARY_BTN = `flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary-cyan text-xs font-bold text-app-bg cursor-pointer touch-manipulation transition-all duration-150 motion-reduce:transition-none hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS} focus-visible:ring-offset-2 focus-visible:ring-offset-card-panel`;
 
 /* Radio rendered as a tappable card. Native input = free arrow-key support. */
-export function OptionCard({ name, value, checked, onChange, children }) {
+export function OptionCard({ name, value, checked, onChange, variant = "default", children }) {
+  const activeStyle =
+    variant === "gta6"
+      ? "border-fuchsia-500 bg-fuchsia-500/15 text-main ring-1 ring-fuchsia-500/40"
+      : "border-primary-cyan bg-primary-cyan/10 text-main";
+  const idleStyle =
+    variant === "gta6"
+      ? "border-fuchsia-500/30 bg-fuchsia-500/5 text-sub hover:border-fuchsia-500/60 hover:text-main"
+      : "border-border-divider bg-app-bg text-sub hover:border-sub/50 hover:text-main";
+
   return (
     <label
-      className={`relative flex min-h-14 cursor-pointer select-none flex-col items-center justify-center rounded-lg border px-2 py-2.5 text-center touch-manipulation transition-colors duration-150 motion-reduce:transition-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-cyan ${
-        checked
-          ? "border-primary-cyan bg-primary-cyan/10 text-main"
-          : "border-border-divider bg-app-bg text-sub hover:border-sub/50 hover:text-main"
+      className={`relative flex min-h-13 cursor-pointer select-none flex-col items-center justify-center rounded-lg border px-2 py-2 text-center touch-manipulation transition-colors duration-150 motion-reduce:transition-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-cyan ${
+        checked ? activeStyle : idleStyle
       }`}
     >
       <input
@@ -64,14 +71,6 @@ function useIsDesktop() {
   return isDesktop;
 }
 
-/**
- * Sheet
- * - Mobile (<640px): bottom drawer. Drag the handle/header down to dismiss.
- * - Desktop: centered dialog.
- * - Escape closes, focus is trapped & restored, page scroll is locked.
- *
- * Put a form's submit button in `footer` and link it with the `form` attribute.
- */
 export default function Sheet({
   isOpen,
   onClose,
@@ -91,7 +90,6 @@ export default function Sheet({
     onCloseRef.current = onClose;
   });
 
-  // Scroll lock, focus trap, Escape, focus restore
   useEffect(() => {
     if (!isOpen) return;
 
@@ -151,9 +149,9 @@ export default function Sheet({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: reduceMotion ? 0 : 0.2 }}
+            transition={{ duration: reduceMotion ? 0 : 0.18 }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/60"
+            className="absolute inset-0 bg-black/70 backdrop-blur-xs"
           />
 
           <motion.div
@@ -178,7 +176,7 @@ export default function Sheet({
               isDesktop ? { opacity: 0, scale: 0.98, y: 8 } : { y: "100%" }
             }
             transition={sheetTransition}
-            className="relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-b-0 border-border-divider bg-card-panel shadow-xl shadow-black/50 focus-visible:outline-none sm:max-w-sm sm:rounded-xl sm:border-b"
+            className="relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-b-0 border-border-divider bg-card-panel shadow-2xl shadow-black/70 focus-visible:outline-none sm:max-w-md sm:rounded-xl sm:border-b"
           >
             {/* Drag zone: handle + header (mobile only) */}
             <div
@@ -194,11 +192,11 @@ export default function Sheet({
                 <span className="h-1 w-9 rounded-full bg-border-divider" />
               </div>
 
-              <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-3 sm:border-b sm:border-border-divider sm:py-4">
+              <div className="flex items-start justify-between gap-3 border-b border-border-divider/80 px-5 py-3.5">
                 <div className="min-w-0">
                   <h2
                     id={titleId}
-                    className="font-heading text-lg font-bold uppercase leading-tight tracking-wide text-main"
+                    className="font-heading text-base font-bold tracking-wide text-main"
                   >
                     {title}
                   </h2>
@@ -213,19 +211,19 @@ export default function Sheet({
                   type="button"
                   onClick={onClose}
                   aria-label="Close"
-                  className={`-mr-1.5 grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-sub transition-colors duration-150 hover:bg-app-bg hover:text-main motion-reduce:transition-none touch-manipulation ${FOCUS}`}
+                  className={`-mr-1 grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-sub transition-colors duration-150 hover:bg-app-bg hover:text-main motion-reduce:transition-none touch-manipulation ${FOCUS}`}
                 >
-                  <PiX aria-hidden="true" className="text-lg" />
+                  <X size={16} aria-hidden="true" />
                 </button>
               </div>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 pt-2 sm:pt-5">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
               {children}
             </div>
 
             {footer && (
-              <div className="shrink-0 border-t border-border-divider bg-card-panel px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:pb-5">
+              <div className="shrink-0 border-t border-border-divider/80 bg-card-panel px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5 sm:pb-4">
                 {footer}
               </div>
             )}

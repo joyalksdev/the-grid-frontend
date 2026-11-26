@@ -10,13 +10,14 @@ const COLS = { 3: "grid-cols-3", 4: "grid-cols-4" };
 
 export default function ExtendModal({ screen, isOpen, onClose, onConfirm }) {
   const { matrix, calculateSessionCost } = usePricing();
-  const [selectedMinutes, setSelectedMinutes] = useState(30); // minutes, or "custom"
-  const [custom, setCustom] = useState(null); // { minutes, cost } from the calculator
+  const [selectedMinutes, setSelectedMinutes] = useState(30);
+  const [custom, setCustom] = useState(null);
 
   const session = screen?.activeSession;
-  const mode = session?.mode || "Single";
+  const rawMode = session?.mode || "Single";
+  const mode = rawMode === "GTA6_Launch" || rawMode === "GTA6" ? "GTA 6" : rawMode;
 
-  const getOptions = (m) => matrix[m]?.extensions || DEFAULT_EXTENSIONS;
+  const getOptions = (m) => matrix[m]?.extensions || matrix.GTA6_Launch?.extensions || DEFAULT_EXTENSIONS;
   const extensionOptions = getOptions(mode);
   const optionKeys = Object.keys(extensionOptions);
 
@@ -26,7 +27,6 @@ export default function ExtendModal({ screen, isOpen, onClose, onConfirm }) {
     ? custom?.cost || 0
     : calculateSessionCost(mode, selectedMinutes, true);
 
-  // Start on 30 min when offered, otherwise the first available option
   useEffect(() => {
     if (!isOpen) return;
     const keys = Object.keys(getOptions(mode)).map(Number);
@@ -67,9 +67,9 @@ export default function ExtendModal({ screen, isOpen, onClose, onConfirm }) {
         </button>
       }
     >
-      <form id="extend-form" onSubmit={handleSubmit} className="space-y-5">
+      <form id="extend-form" onSubmit={handleSubmit} className="space-y-4">
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium text-main">
+          <legend className="mb-1.5 text-xs font-medium text-main">
             Additional Duration
           </legend>
           <div className={`grid gap-2 ${COLS[optionKeys.length + 1] || "grid-cols-4"}`}>
@@ -85,11 +85,11 @@ export default function ExtendModal({ screen, isOpen, onClose, onConfirm }) {
                   checked={selectedMinutes === mins}
                   onChange={() => setSelectedMinutes(mins)}
                 >
-                  <span className="font-mono text-sm font-bold tabular-nums">
-                    {mins}&nbsp;min
+                  <span className="font-mono text-xs font-bold tabular-nums">
+                    +{mins}&nbsp;min
                   </span>
-                  <span className="font-mono text-xs tabular-nums text-sub">
-                    +{formatINR(cost)}
+                  <span className="font-mono text-[11px] tabular-nums text-sub">
+                    {formatINR(cost)}
                   </span>
                 </OptionCard>
               );
@@ -101,7 +101,7 @@ export default function ExtendModal({ screen, isOpen, onClose, onConfirm }) {
               checked={isCustom}
               onChange={() => setSelectedMinutes("custom")}
             >
-              <span className="text-sm font-semibold">Custom</span>
+              <span className="text-xs font-semibold">Custom</span>
             </OptionCard>
           </div>
         </fieldset>
@@ -110,9 +110,9 @@ export default function ExtendModal({ screen, isOpen, onClose, onConfirm }) {
           <PriceCalculator mode={mode} isExtension onChange={setCustom} />
         )}
 
-        <div className="flex items-center justify-between rounded-lg border border-border-divider bg-app-bg p-4">
-          <span className="text-sm text-sub">Additional Fee</span>
-          <span className="font-mono text-2xl font-bold tabular-nums text-available">
+        <div className="flex items-center justify-between rounded-lg border border-border-divider bg-app-bg p-3.5">
+          <span className="text-xs text-sub">Additional Fee</span>
+          <span className="font-mono text-xl font-bold tabular-nums text-available">
             {formatINR(additionalCost)}
           </span>
         </div>

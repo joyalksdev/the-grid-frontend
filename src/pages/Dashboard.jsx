@@ -7,23 +7,23 @@ import CheckoutModal from "../components/ui/CheckoutModal";
 import ExtendModal from "../components/ui/ExtendModal";
 import Loader from "../components/ui/Loader";
 import { useTimers } from "../context/TimerContext";
-import { PiLightning, PiCheckCircle } from "react-icons/pi";
+import { Lightning, CheckCircle } from "@phosphor-icons/react";
 
 const FILTERS = [
-  { value: "all", label: "All" },
-  { value: "occupied", label: "In Use" },
+  { value: "all", label: "All Stations" },
+  { value: "occupied", label: "In Session" },
   { value: "available", label: "Available" },
 ];
 
 function Stat({ icon: Icon, tone, label, value }) {
   return (
-    <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border-divider bg-card-panel px-3.5 py-3 md:min-w-36">
-      <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${tone}`}>
-        <Icon aria-hidden="true" className="text-lg" />
+    <div className="flex min-w-0 items-center gap-2.5 rounded-xl border border-border-divider bg-card-panel px-3.5 py-2.5 md:min-w-36">
+      <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${tone}`}>
+        <Icon size={16} weight="fill" aria-hidden="true" />
       </span>
       <div className="min-w-0">
-        <p className="text-xs text-sub">{label}</p>
-        <p className="font-mono text-base font-bold tabular-nums text-main">{value}</p>
+        <p className="font-mono text-[10px] uppercase tracking-wider text-sub">{label}</p>
+        <p className="font-mono text-sm font-bold tabular-nums text-main">{value}</p>
       </div>
     </div>
   );
@@ -35,7 +35,6 @@ export default function Dashboard() {
   const [selectedScreen, setSelectedScreen] = useState(null);
   const [activeModal, setActiveModal] = useState(null);
 
-  // Filter lives in the URL (?filter=occupied) so it survives refresh & back
   const [params, setParams] = useSearchParams();
   const raw = params.get("filter");
   const filter = raw === "occupied" || raw === "available" ? raw : "all";
@@ -74,31 +73,27 @@ export default function Dashboard() {
   );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-24 font-body text-main px-4 sm:px-6">
-      {/* Header & metrics */}
-      <div className="flex flex-col justify-between gap-5 border-b border-border-divider pb-6 md:flex-row md:items-end">
+    <div className="space-y-5 font-body text-main">
+      {/* Header & Metrics */}
+      <div className="flex flex-col justify-between gap-4 border-b border-border-divider pb-5 md:flex-row md:items-center">
         <div>
-          {/* <p className="mb-1.5 flex items-center gap-2 text-xs font-medium text-sub">
-            <span aria-hidden="true" className="size-2 rounded-full bg-available" />
-            Live Arena Floor
-          </p> */}
-          <h1 className="font-heading text-2xl font-extrabold tracking-wide text-main sm:text-3xl">
-            Station Status
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-main">
+            Stations
           </h1>
-          <p className="mt-1 max-w-xl text-xs text-sub sm:text-sm">
-            Monitor active sessions, available gaming stations, and remaining session times in real-time.
+          <p className="mt-0.5 text-xs text-sub">
+            Live floor timers, session extensions, and checkout controls.
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 md:flex md:self-auto">
+        <div className="grid grid-cols-2 gap-2.5 md:flex">
           <Stat
-            icon={PiLightning}
-            tone="bg-occupied/10 text-occupied"
-            label="In Use"
+            icon={Lightning}
+            tone="bg-primary-cyan/10 text-primary-cyan"
+            label="In Session"
             value={loading ? "…" : `${activeCount} / ${screens.length}`}
           />
           <Stat
-            icon={PiCheckCircle}
+            icon={CheckCircle}
             tone="bg-available/10 text-available"
             label="Available"
             value={loading ? "…" : `${availableCount} Free`}
@@ -106,7 +101,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Filter */}
+      {/* Filter Bar */}
       <div
         role="group"
         aria-label="Filter stations"
@@ -118,7 +113,7 @@ export default function Dashboard() {
             type="button"
             onClick={() => setFilter(value)}
             aria-pressed={filter === value}
-            className={`h-9 cursor-pointer rounded-lg border px-4 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan ${
+            className={`h-8 cursor-pointer rounded-lg border px-3.5 text-xs font-semibold transition-colors duration-150 motion-reduce:transition-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan ${
               filter === value
                 ? "border-border-divider bg-app-bg text-main"
                 : "border-transparent text-sub hover:text-main"
@@ -129,30 +124,26 @@ export default function Dashboard() {
         ))}
       </div>
 
-      {/* Cards / skeletons / empty state */}
+      {/* Cards / Skeletons / Empty State */}
       {loading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-5">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <Loader key={i} variant="skeleton-card" className="min-h-72" />
-          ))}
-        </div>
+        <Loader variant="skeleton-card" lines={6} />
       ) : visibleScreens.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border-divider px-6 py-14 text-center">
-          <p className="text-sm font-medium text-main">
-            {screens.length === 0 ? "No stations configured yet." : "No stations match this filter."}
+        <div className="rounded-xl border border-dashed border-border-divider bg-card-panel/30 px-6 py-12 text-center">
+          <p className="text-xs font-semibold text-main">
+            {screens.length === 0 ? "No stations configured." : "No stations match this filter."}
           </p>
           {screens.length > 0 && (
             <button
               type="button"
               onClick={() => setFilter("all")}
-              className="mt-3 cursor-pointer rounded-md text-sm font-medium text-primary-cyan hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan"
+              className="mt-2 cursor-pointer text-xs font-semibold text-primary-cyan hover:underline focus-visible:outline-none"
             >
               Show All Stations
             </button>
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {visibleScreens.map((screen) => (
             <ScreenCard
               key={screen.screenId || screen.id || screen._id}

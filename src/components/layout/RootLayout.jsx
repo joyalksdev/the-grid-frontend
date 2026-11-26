@@ -30,24 +30,27 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <div className="relative min-h-dvh bg-app-bg font-body text-main selection:bg-primary-cyan/30 selection:text-primary-cyan">
-      {/* Background Pattern */}
+    <div className="relative min-h-dvh bg-app-bg font-body text-main selection:bg-primary-cyan/25 selection:text-primary-cyan">
+      {/* Subtle Ambient Grid Backdrop */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)]"
+        className="pointer-events-none fixed inset-0 z-0 bg-[linear-gradient(to_right,#1C243633_1px,transparent_1px),linear-gradient(to_bottom,#1C243633_1px,transparent_1px)] bg-[size:32px_32px] [mask-image:radial-gradient(ellipse_70%_50%_at_50%_0%,#000_60%,transparent_100%)]"
       />
 
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] rounded-lg bg-primary-cyan px-4 py-2 text-sm font-bold text-app-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] rounded-lg bg-primary-cyan px-4 py-2 text-xs font-bold text-app-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-main"
       >
-        Skip to Main Content
+        Skip to content
       </a>
 
-      {/* Staff Layout (Navbar + Content + Footer) */}
-      <div className="relative z-10 flex min-h-dvh flex-col pb-[72px] lg:pb-0">
+      {/* Staff Workspace */}
+      <div className="relative z-10 flex min-h-dvh flex-col pb-16 lg:pb-0">
         <Navbar />
-        <main id="main-content" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main
+          id="main-content"
+          className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-7"
+        >
           <Outlet />
         </main>
         <Footer />

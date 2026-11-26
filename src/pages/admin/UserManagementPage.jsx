@@ -340,42 +340,32 @@ export default function UserManagementPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 pb-24 font-body text-main">
+    <div className="space-y-5 font-body text-main">
       {/* Header */}
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, ease: "easeOut" }}
-        className="flex flex-col gap-4 border-b border-border-divider pb-5 sm:flex-row sm:items-center sm:justify-between"
-      >
-        <div className="flex items-center gap-3.5">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-primary-cyan/20 bg-primary-cyan/10 text-primary-cyan">
-            <UserGear size={22} weight="duotone" aria-hidden="true" />
-          </span>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="font-heading text-2xl font-bold tracking-tight text-main md:text-3xl">
-                Accounts &amp; Users
-              </h1>
-              <span className="rounded-md border border-border-divider bg-app-bg px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-sub">
-                {users.length}
-              </span>
-            </div>
-            <p className="mt-0.5 text-xs text-sub sm:text-sm">
-              Manage team accounts, access roles, and login credentials.
-            </p>
+      <div className="flex flex-col gap-4 border-b border-border-divider pb-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="font-heading text-2xl font-bold tracking-tight text-main">
+              Team Accounts
+            </h1>
+            <span className="rounded-md border border-border-divider bg-card-panel px-2 py-0.5 font-mono text-[10px] font-semibold text-sub">
+              {users.length}
+            </span>
           </div>
+          <p className="mt-0.5 text-xs text-sub">
+            Manage operator accounts, roles, and access status.
+          </p>
         </div>
 
         <button
           type="button"
           onClick={openCreate}
-          className={`flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary-cyan px-4 text-sm font-semibold text-app-bg transition-colors duration-150 hover:bg-primary-cyan/90 motion-reduce:transition-none touch-manipulation ${FOCUS} focus-visible:ring-offset-2 focus-visible:ring-offset-app-bg`}
+          className={`flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-primary-cyan px-3.5 text-xs font-bold text-app-bg transition-all hover:brightness-110 ${FOCUS}`}
         >
-          <Plus size={16} weight="bold" aria-hidden="true" />
+          <Plus size={14} weight="bold" aria-hidden="true" />
           Add Account
         </button>
-      </motion.div>
+      </div>
 
       {/* Search + role filter */}
       <motion.div

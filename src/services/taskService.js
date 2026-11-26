@@ -25,5 +25,10 @@ export const taskService = {
   deleteTask: async (id) => {
     const response = await API.delete(`/tasks/${id}`);
     return response.data;
-  }
+  },
+
+  resetDailyTasks: async () => {
+    const response = await API.post('/tasks/reset-daily');
+    return response.data;
+  },
 };

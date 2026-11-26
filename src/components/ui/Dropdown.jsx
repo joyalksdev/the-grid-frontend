@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
-export default function Dropdown({ trigger, items, align = "right" }) {
+export default function Dropdown({ trigger, items, align = "right", className = "inline-block" }) {
   const [isOpen, setIsOpen] = useState(false);
   const triggerRef = useRef(null);
   const dropdownRef = useRef(null);
@@ -25,10 +25,10 @@ export default function Dropdown({ trigger, items, align = "right" }) {
         left = padding;
       }
 
-      const estimatedHeight = items.length * 40 + 20;
+      const estimatedHeight = Math.min(items.length * 40 + 20, 320);
       let top = rect.bottom + 8;
       if (top + estimatedHeight > window.innerHeight - padding) {
-        top = rect.top - estimatedHeight - 8;
+        top = Math.max(padding, rect.top - estimatedHeight - 8);
       }
 
       setCoords({
@@ -74,7 +74,7 @@ export default function Dropdown({ trigger, items, align = "right" }) {
           e.stopPropagation();
           setIsOpen((prev) => !prev);
         }}
-        className="inline-block cursor-pointer select-none"
+        className={`cursor-pointer select-none ${className}`}
       >
         {trigger}
       </div>
@@ -89,8 +89,7 @@ export default function Dropdown({ trigger, items, align = "right" }) {
               left: `${coords.left}px`,
               visibility: coords.ready ? "visible" : "hidden",
             }}
-            // Removed 'animate-in' entirely to eliminate hidden translation/scale shifts
-            className="z-[9999] w-56 rounded-2xl bg-card-panel/95 border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.7)] py-2 focus:outline-none backdrop-blur-2xl"
+            className="z-[9999] max-h-80 w-56 overflow-y-auto rounded-xl border border-border-divider bg-card-panel/95 py-1.5 shadow-2xl shadow-black/70 backdrop-blur-xl focus:outline-none"
           >
             {items.map((item, index) => {
               if (item.type === "divider") {

@@ -27,11 +27,32 @@ const DEFAULT_MATRIX = {
     sessions: { 15: 90, 30: 170, 60: 290 },
     extensions: { 15: 80, 30: 150, 60: 260 }
   },
-  GTA6_Launch: {
+  'GTA 6': {
     sessions: { 30: 150, 60: 250 },
     extensions: { 30: 130, 60: 230 }
   }
 };
+
+function normalizeModeKey(mode) {
+  if (!mode) return 'Single';
+  if (mode === 'GTA6_Launch' || mode === 'GTA6' || mode === 'GTA 6') return 'GTA 6';
+  return mode;
+}
+
+function normalizeIncomingMatrix(rawMatrix) {
+  if (!rawMatrix) return DEFAULT_MATRIX;
+  const copy = { ...DEFAULT_MATRIX, ...rawMatrix };
+  if (copy.GTA6_Launch) {
+    if (!copy['GTA 6'] || !rawMatrix['GTA 6']) {
+      copy['GTA 6'] = copy.GTA6_Launch;
+    }
+    delete copy.GTA6_Launch;
+  }
+  if (!copy['GTA 6']) {
+    copy['GTA 6'] = DEFAULT_MATRIX['GTA 6'];
+  }
+  return copy;
+}
 
 export const MAX_CUSTOM_MINUTES = 720;
 export const MAX_CUSTOM_BUDGET = 5000;
@@ -47,11 +68,7 @@ export const PricingProvider = ({ children }) => {
     try {
       const data = await pricingService.getPricing();
       if (data?.matrix) {
-        setMatrix({
-          ...DEFAULT_MATRIX,
-          ...data.matrix,
-          GTA6_Launch: data.matrix.GTA6_Launch || DEFAULT_MATRIX.GTA6_Launch,
-        });
+        setMatrix(normalizeIncomingMatrix(data.matrix));
       }
       if (data?.offers) setOffers(data.offers);
     } catch (error) {
@@ -68,7 +85,7 @@ export const PricingProvider = ({ children }) => {
   useEffect(() => {
     if (!socket) return;
     const handlePricingUpdated = (data) => {
-      if (data?.matrix) setMatrix(data.matrix);
+      if (data?.matrix) setMatrix(normalizeIncomingMatrix(data.matrix));
       if (data?.offers) setOffers(data.offers);
       notify.success('Pricing rates updated live');
     };
@@ -79,8 +96,13 @@ export const PricingProvider = ({ children }) => {
 
   const isOfferActive = useCallback((offer, mode) => {
     if (!offer.isActive) return false;
+    const normMode = normalizeModeKey(mode);
     if (offer.applicableModes && offer.applicableModes.length > 0) {
-      if (!offer.applicableModes.includes(mode)) return false;
+      const matches =
+        offer.applicableModes.includes(mode) ||
+        offer.applicableModes.includes(normMode) ||
+        (normMode === 'GTA 6' && offer.applicableModes.includes('GTA6_Launch'));
+      if (!matches) return false;
     }
 
     const now = new Date();
@@ -102,7 +124,9 @@ export const PricingProvider = ({ children }) => {
   }, []);
 
   const getTiers = useCallback((mode, isExtension = false) => {
-    const table = matrix[mode]?.[isExtension ? 'extensions' : 'sessions'] || {};
+    const normMode = normalizeModeKey(mode);
+    const modeObj = matrix[normMode] || matrix[mode];
+    const table = modeObj?.[isExtension ? 'extensions' : 'sessions'] || {};
     return Object.entries(table)
       .map(([minutes, price]) => ({
         minutes: Number(minutes),
@@ -114,7 +138,8 @@ export const PricingProvider = ({ children }) => {
 
   const calculateSessionPricing = useCallback((mode, duration, isExtension = false) => {
     const category = isExtension ? 'extensions' : 'sessions';
-    const modePricing = matrix[mode];
+    const normMode = normalizeModeKey(mode);
+    const modePricing = matrix[normMode] || matrix[mode];
 
     if (!modePricing || !modePricing[category] || !modePricing[category][duration]) {
       const tiers = getTiers(mode, isExtension);

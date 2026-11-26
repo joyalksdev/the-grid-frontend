@@ -34,9 +34,11 @@ export default function ExtendBookingModal({
 
   const bookingMode = booking?.mode || "Single";
 
-  // Strictly derive the 2 extension tiers from GTA6_Launch.extensions ({ 30: 130, 60: 230 })
+  // Strictly derive the 2 extension tiers from GTA 6 extensions ({ 30: 130, 60: 230 })
   const extensionOptions = useMemo(() => {
-    const extTable = matrix?.GTA6_Launch?.extensions || { 30: 130, 60: 230 };
+    const extTable =
+      matrix?.["GTA 6"]?.extensions ||
+      matrix?.GTA6_Launch?.extensions || { 30: 130, 60: 230 };
     const baseTiers = Object.keys(extTable)
       .map(Number)
       .filter((n) => n === 30 || n === 60)
@@ -45,10 +47,10 @@ export default function ExtendBookingModal({
     return baseTiers.length > 0 ? baseTiers : [30, 60];
   }, [matrix]);
 
-  // Calculate price for extension duration using GTA6_Launch.extensions via PricingContext
+  // Calculate price for extension duration using GTA 6 extensions via PricingContext
   const getExtensionPriceInfo = (mins) => {
     return (
-      calculateSessionPricing("GTA6_Launch", mins, true) || {
+      calculateSessionPricing("GTA 6", mins, true) || {
         basePrice: mins === 60 ? 230 : 130,
         finalPrice: mins === 60 ? 230 : 130,
         discountAmount: 0,
@@ -177,7 +179,7 @@ export default function ExtendBookingModal({
               {booking.date} • {booking.startTime} (Current: {currentDuration}m)
             </span>
             <span className="text-main font-bold">
-              {bookingMode === "GTA6_Launch" ? "GTA 6 Launch" : bookingMode}
+              {bookingMode === "GTA6_Launch" || bookingMode === "GTA 6" ? "GTA 6" : bookingMode}
             </span>
           </div>
         </div>

@@ -4,30 +4,34 @@ import { useAuth } from "../../context/AuthContext";
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
-  const { isAdmin } = useAuth();
+  const { user } = useAuth();
+  const isAdmin = ["admin", "owner"].includes(user?.role);
 
   return (
-    <footer className="w-full mt-auto bg-app-bg border-t border-border-divider pb-[env(safe-area-inset-bottom)]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col items-center gap-2 text-xs text-sub sm:flex-row sm:justify-between sm:gap-4">
-        <p className="select-none">
+    <footer className="mt-auto w-full border-t border-border-divider/70 bg-app-bg/80">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 text-xs text-sub sm:px-6 lg:px-8">
+        <div className="flex items-center gap-2 select-none">
           <span translate="no" className="font-semibold text-main">
             The Grid
           </span>
-          <span aria-hidden="true" className="mx-2 text-border-divider">
-            |
+          <span aria-hidden="true" className="text-border-divider">
+            ·
           </span>
-          <span>&copy; {currentYear}</span>
-        </p>
+          <span className="font-mono text-[11px]">&copy; {currentYear}</span>
+        </div>
 
-        <p className="flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className="size-1.5 rounded-full bg-available"
-          />
-          <span>Lounge Online</span>
-        </p>
-
-        <p>{isAdmin ? 'Admin' : 'Staff'} Panel</p>
+        <div className="flex items-center gap-4">
+          <span className="flex items-center gap-1.5 text-[11px] font-medium text-sub">
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-available" />
+            System Online
+          </span>
+          <span aria-hidden="true" className="hidden text-border-divider sm:inline">
+            ·
+          </span>
+          <span className="hidden font-mono text-[11px] uppercase tracking-wider text-sub sm:inline">
+            {isAdmin ? "Admin Workspace" : "Operator Workspace"}
+          </span>
+        </div>
       </div>
     </footer>
   );

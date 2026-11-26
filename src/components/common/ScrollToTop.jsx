@@ -7,14 +7,10 @@ export default function ScrollToTop() {
 
   useEffect(() => {
     const toggleVisibility = () => {
-      if (window.scrollY > 300) {
-        setIsVisible(true);
-      } else {
-        setIsVisible(false);
-      }
+      setIsVisible(window.scrollY > 360);
     };
 
-    window.addEventListener("scroll", toggleVisibility);
+    window.addEventListener("scroll", toggleVisibility, { passive: true });
     return () => window.removeEventListener("scroll", toggleVisibility);
   }, []);
 
@@ -29,15 +25,12 @@ export default function ScrollToTop() {
 
   return (
     <button
+      type="button"
       onClick={scrollToTop}
       aria-label="Scroll to top"
-      className="fixed bottom-25 right-6 z-50 p-3 rounded-xl bg-[#0E131F] text-[#00F6FF] border border-[#1C2436] shadow-lg shadow-black/50 hover:bg-[#161920] hover:border-[#00F6FF]/40 active:scale-95 transition-all duration-200 cursor-pointer group"
+      className="fixed bottom-20 right-4 z-30 grid size-9 cursor-pointer place-items-center rounded-lg border border-border-divider bg-card-panel/95 text-sub shadow-lg shadow-black/50 backdrop-blur-md transition-all duration-150 hover:border-primary-cyan/40 hover:text-primary-cyan active:scale-95 lg:bottom-6 lg:right-6"
     >
-      <CaretUp
-        size={20}
-        weight="bold"
-        className="group-hover:-translate-y-0.5 transition-transform duration-200"
-      />
+      <CaretUp size={16} weight="bold" />
     </button>
   );
 }

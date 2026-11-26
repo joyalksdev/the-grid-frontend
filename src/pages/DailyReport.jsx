@@ -1,10 +1,9 @@
-// src/pages/DailyStatusPage.jsx
+// src/pages/DailyReport.jsx
 import React, { useEffect, useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   CaretLeft,
-  Sparkle,
   CurrencyInr,
   QrCode,
   ChartLineUp,
@@ -24,14 +23,6 @@ import Loader from "../components/ui/Loader";
 const FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan";
 
-const GRID_TEXTURE = {
-  backgroundImage:
-    "linear-gradient(to right, rgba(0,246,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,246,255,0.06) 1px, transparent 1px)",
-  backgroundSize: "24px 24px",
-  WebkitMaskImage: "radial-gradient(ellipse at center, #000 0%, transparent 75%)",
-  maskImage: "radial-gradient(ellipse at center, #000 0%, transparent 75%)",
-};
-
 function useCountUp(target, ready) {
   const reduceMotion = useReducedMotion();
   const [value, setValue] = useState(0);
@@ -42,7 +33,7 @@ function useCountUp(target, ready) {
       setValue(target);
       return;
     }
-    const duration = 900;
+    const duration = 700;
     const start = performance.now();
     let frame;
 
@@ -80,11 +71,11 @@ function StatCard({ icon: Icon, label, value, sub }) {
   return (
     <div className="rounded-xl border border-border-divider bg-card-panel p-4">
       <div className="flex items-center gap-2 text-sub">
-        <Icon size={15} aria-hidden="true" />
-        <span className="text-xs">{label}</span>
+        <Icon size={14} aria-hidden="true" />
+        <span className="font-mono text-[10px] uppercase tracking-wider">{label}</span>
       </div>
       <p className="mt-1.5 truncate font-mono text-xl font-bold tabular-nums text-main">{value}</p>
-      {sub && <p className="mt-0.5 text-xs text-sub">{sub}</p>}
+      {sub && <p className="mt-0.5 text-[11px] text-sub">{sub}</p>}
     </div>
   );
 }
@@ -114,33 +105,37 @@ export default function DailyReport() {
 
     Promise.all([
       logService.getLogs(),
-      logService.getAnalytics({ date: dateStringKey }).catch(() => null)
+      logService.getAnalytics({ date: dateStringKey }).catch(() => null),
     ])
       .then(([logsData, analyticsData]) => {
         const allLogs = Array.isArray(logsData) ? logsData : logsData.logs || [];
         setLogs(allLogs.filter((l) => sameDay(l.createdAt || l.timestamp, targetDate)));
 
         if (analyticsData) {
-          // Adjust based on your backend structure (e.g. analyticsData.tasks or analyticsData)
           setTaskAnalytics({
             total: analyticsData.tasks?.total ?? analyticsData.totalTasks ?? 0,
             completed: analyticsData.tasks?.completed ?? analyticsData.completedTasks ?? 0,
           });
         }
       })
-      .catch(() => notify.error("Failed to load daily status data"))
+      .catch(() => notify.error("Failed to load daily report"))
       .finally(() => setLoading(false));
   }, [isAdmin, targetDate, dateStringKey]);
 
-  const totalCash = logs
-    .filter((l) => String(l.payment).toLowerCase() === "cash")
-    .reduce((sum, l) => sum + (Number(l.cost) || 0), 0);
-  const totalGPay = logs
-    .filter((l) => {
-      const p = String(l.payment).toLowerCase();
-      return p.includes("upi") || p.includes("gpay");
-    })
-    .reduce((sum, l) => sum + (Number(l.cost) || 0), 0);
+  const totalCash = logs.reduce((sum, l) => {
+    const p = String(l.payment).toLowerCase();
+    if (p === "cash") return sum + (Number(l.cost) || 0);
+    if (p === "split" && l.splitDetails) return sum + (Number(l.splitDetails.cashAmount) || 0);
+    return sum;
+  }, 0);
+
+  const totalGPay = logs.reduce((sum, l) => {
+    const p = String(l.payment).toLowerCase();
+    if (p.includes("upi") || p.includes("gpay")) return sum + (Number(l.cost) || 0);
+    if (p === "split" && l.splitDetails) return sum + (Number(l.splitDetails.upiAmount) || 0);
+    return sum;
+  }, 0);
+
   const totalRevenue = logs.reduce((sum, l) => sum + (Number(l.cost) || 0), 0);
   const totalSessions = logs.length;
   const avgSession = totalSessions ? Math.round(totalRevenue / totalSessions) : 0;
@@ -193,16 +188,16 @@ export default function DailyReport() {
   if (!isAdmin) {
     return (
       <div className="mx-auto max-w-sm py-16 text-center">
-        <Trophy size={32} aria-hidden="true" className="mx-auto text-sub" />
-        <h1 className="mt-3 font-heading text-lg font-bold text-main">Owners Only</h1>
-        <p className="mt-1.5 text-sm text-sub">
-          This summary is only visible to lounge owners. Ask them to open the link you shared.
+        <Trophy size={28} aria-hidden="true" className="mx-auto text-sub" />
+        <h1 className="mt-3 font-heading text-base font-bold text-main">Admin Access Required</h1>
+        <p className="mt-1 text-xs text-sub">
+          Daily financial reports are restricted to administrators.
         </p>
         <Link
           to="/logs"
-          className={`mt-5 inline-flex h-10 items-center gap-1.5 rounded-lg border border-border-divider px-4 text-sm font-medium text-main ${FOCUS}`}
+          className={`mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg border border-border-divider px-3.5 text-xs font-semibold text-main ${FOCUS}`}
         >
-          <CaretLeft size={15} aria-hidden="true" />
+          <CaretLeft size={14} aria-hidden="true" />
           Back to Logs
         </Link>
       </div>
@@ -211,79 +206,65 @@ export default function DailyReport() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-xl py-10">
-        <Loader variant="skeleton-card" />
+      <div className="mx-auto max-w-xl py-8">
+        <Loader variant="skeleton-card" lines={2} />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-xl space-y-5 pb-10">
+    <div className="mx-auto max-w-xl space-y-4">
       <button
         type="button"
         onClick={() => navigate(-1)}
-        className={`flex items-center gap-1.5 rounded-md text-sm font-medium text-sub transition-colors duration-150 hover:text-main motion-reduce:transition-none ${FOCUS}`}
+        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md text-xs font-semibold text-sub transition-colors hover:text-main ${FOCUS}`}
       >
-        <CaretLeft size={15} aria-hidden="true" />
+        <CaretLeft size={14} aria-hidden="true" />
         Back to Logs
       </button>
 
       {/* Main Revenue Banner */}
       <motion.section
-        initial={reduceMotion ? false : { opacity: 0, y: 10, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.35, ease: "easeOut" }}
-        className="relative overflow-hidden rounded-2xl border border-border-divider bg-card-panel px-6 py-9 text-center sm:px-8"
+        initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25, ease: "easeOut" }}
+        className="rounded-xl border border-border-divider bg-card-panel p-6 text-center"
       >
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={GRID_TEXTURE} />
+        <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-primary-cyan">
+          Daily Revenue Report
+        </p>
+        <p className="mt-0.5 text-xs text-sub">{dateLabel}</p>
 
-        <div className="relative">
-          <p className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-widest text-primary-cyan">
-            <Sparkle size={13} weight="fill" aria-hidden="true" />
-            Daily Report & Revenue
-          </p>
-          <p className="mt-1 text-sm text-sub">{dateLabel}</p>
-
-          <p className="mt-6 font-heading text-5xl font-extrabold tabular-nums text-main sm:text-6xl">
-            {formatINR(revenue)}
-          </p>
-          <p className="mt-1.5 text-sm text-sub">
-            {totalSessions} session{totalSessions === 1 ? "" : "s"} served
-          </p>
-        </div>
+        <p className="mt-5 font-mono text-4xl font-bold tabular-nums text-main sm:text-5xl">
+          {formatINR(revenue)}
+        </p>
+        <p className="mt-1.5 text-xs text-sub">
+          {totalSessions} session{totalSessions === 1 ? "" : "s"} completed
+        </p>
       </motion.section>
 
       {/* Financial Breakdown Grid */}
       <div className="grid grid-cols-2 gap-3">
         <StatCard icon={CurrencyInr} label="Cash" value={formatINR(totalCash)} sub={`${cashPct}% of total`} />
         <StatCard icon={QrCode} label="UPI / GPay" value={formatINR(totalGPay)} sub={`${gpayPct}% of total`} />
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
         <StatCard icon={ChartLineUp} label="Avg / Session" value={formatINR(avgSession)} />
-        <StatCard icon={Monitor} label="Busiest Station" value={busiestStation?.key || "—"} />
+        <StatCard icon={Monitor} label="Top Station" value={busiestStation?.key || "—"} />
       </div>
 
-      {/* NEW: Task Analytics Section */}
-      <div className="rounded-2xl border border-border-divider bg-card-panel p-5 space-y-3">
-        <div className="flex items-center gap-2 text-primary-cyan font-mono text-xs font-bold uppercase tracking-wider">
-          <ListChecks size={16} weight="bold" />
-          <span>Task Analytics ({dateLabel})</span>
+      {/* Task Summary */}
+      <div className="space-y-2.5 rounded-xl border border-border-divider bg-card-panel p-4">
+        <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-sub">
+          <ListChecks size={15} className="text-primary-cyan" />
+          <span>Operations Tasks</span>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-xl border border-border-divider/60 bg-app-bg/40 p-3.5">
-            <div className="flex items-center gap-1.5 text-sub text-xs">
-              <ListChecks size={14} />
-              <span>Total Tasks</span>
-            </div>
-            <p className="mt-1 font-mono text-lg font-bold text-main">{taskAnalytics.total}</p>
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="rounded-lg border border-border-divider/70 bg-app-bg/50 p-3">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-sub">Assigned</span>
+            <p className="mt-0.5 font-mono text-base font-bold tabular-nums text-main">{taskAnalytics.total}</p>
           </div>
-          <div className="rounded-xl border border-border-divider/60 bg-app-bg/40 p-3.5">
-            <div className="flex items-center gap-1.5 text-emerald-400 text-xs">
-              <CheckSquare size={14} />
-              <span>Completed</span>
-            </div>
-            <p className="mt-1 font-mono text-lg font-bold text-emerald-400">
+          <div className="rounded-lg border border-border-divider/70 bg-app-bg/50 p-3">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-available">Completed</span>
+            <p className="mt-0.5 font-mono text-base font-bold tabular-nums text-available">
               {taskAnalytics.completed} <span className="text-xs font-normal text-sub">/ {taskAnalytics.total}</span>
             </p>
           </div>
@@ -291,13 +272,13 @@ export default function DailyReport() {
       </div>
 
       {topPlayer && topPlayer.count > 1 && (
-        <div className="flex items-center gap-3 rounded-xl border border-border-divider bg-card-panel p-4">
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-cyan/10 text-primary-cyan">
-            <Trophy size={18} aria-hidden="true" />
+        <div className="flex items-center gap-3 rounded-xl border border-border-divider bg-card-panel p-3.5">
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-cyan/10 text-primary-cyan">
+            <Trophy size={16} aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <p className="text-xs text-sub">Most Sessions</p>
-            <p className="truncate font-semibold text-main">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-sub">Top Player</p>
+            <p className="truncate text-xs font-semibold text-main">
               {topPlayer.key} · {topPlayer.count} sessions
             </p>
           </div>
@@ -305,21 +286,21 @@ export default function DailyReport() {
       )}
 
       {/* Actions */}
-      <div className="flex gap-2 pt-1">
+      <div className="flex gap-2.5 pt-1">
         <button
           type="button"
           onClick={handleCopyLink}
-          className={`flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-divider text-sm font-semibold text-main transition-colors duration-150 hover:border-sub motion-reduce:transition-none touch-manipulation ${FOCUS}`}
+          className={`flex h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-divider bg-card-panel text-xs font-semibold text-main transition-colors hover:border-sub ${FOCUS}`}
         >
-          <Copy size={16} aria-hidden="true" />
+          <Copy size={15} aria-hidden="true" />
           Copy Link
         </button>
         <button
           type="button"
           onClick={handleExportCSV}
-          className={`flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-main text-sm font-semibold text-app-bg transition-colors duration-150 hover:bg-main/90 motion-reduce:transition-none touch-manipulation ${FOCUS} focus-visible:ring-offset-2 focus-visible:ring-offset-card-panel`}
+          className={`flex h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary-cyan text-xs font-bold text-app-bg transition-all hover:brightness-110 ${FOCUS}`}
         >
-          <DownloadSimple size={16} aria-hidden="true" />
+          <DownloadSimple size={15} weight="bold" aria-hidden="true" />
           Export CSV
         </button>
       </div>

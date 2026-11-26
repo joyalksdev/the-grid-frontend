@@ -1,6 +1,5 @@
 // src/pages/Profile.jsx
 import React, { useState, useRef, useEffect, useId } from "react";
-import { motion, useReducedMotion } from "framer-motion";
 import {
   ShieldCheck,
   EnvelopeSimple,
@@ -13,20 +12,13 @@ import {
   User,
   At,
   CheckCircle,
-  LockKey,
+  Copy,
+  Check,
 } from "@phosphor-icons/react";
 import { useAuth } from "../context/AuthContext";
 import { userService } from "../services/userService";
 import Sheet, { INPUT_CLASS, PRIMARY_BTN } from "../components/ui/Sheet";
 import { notify } from "../utils/toastController";
-
-const GRID_TEXTURE = {
-  backgroundImage:
-    "linear-gradient(to right, rgba(0,246,255,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,246,255,0.08) 1px, transparent 1px)",
-  backgroundSize: "24px 24px",
-  WebkitMaskImage: "radial-gradient(ellipse at top, #000 30%, transparent 80%)",
-  maskImage: "radial-gradient(ellipse at top, #000 30%, transparent 80%)",
-};
 
 const FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan focus-visible:ring-offset-1 focus-visible:ring-offset-app-bg";
@@ -97,7 +89,7 @@ const compressAvatarImage = (file, maxDimension = 800, quality = 0.88) => {
   });
 };
 
-function Avatar({ src, name, size = "32px", onError }) {
+function Avatar({ src, name, size = "28px", onError }) {
   const [broken, setBroken] = useState(false);
   const showImage = src && !broken;
 
@@ -125,17 +117,36 @@ function Avatar({ src, name, size = "32px", onError }) {
   );
 }
 
-function DetailRow({ icon: Icon, label, value, isMono = false, badge }) {
+function DetailRow({ icon: Icon, label, value, isMono = false, badge, copyable = false }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = () => {
+    if (!value) return;
+    navigator.clipboard.writeText(value);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
   return (
-    <div className="flex flex-col gap-1.5 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-      <dt className="flex shrink-0 items-center gap-2.5 font-mono text-xs font-semibold uppercase tracking-wider text-sub">
-        <Icon size={16} aria-hidden="true" className="text-primary-cyan" />
+    <div className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+      <dt className="flex shrink-0 items-center gap-2.5 text-xs font-medium text-sub">
+        <Icon size={15} aria-hidden="true" className="text-sub" />
         {label}
       </dt>
-      <dd className="flex items-center gap-2 min-w-0 sm:justify-end">
-        <span className={`truncate text-sm font-semibold text-main ${isMono ? "font-mono" : ""}`}>
-          {value || <span className="font-normal text-sub/60">Not configured</span>}
+      <dd className="flex min-w-0 items-center gap-2 sm:justify-end">
+        <span className={`truncate text-xs font-semibold text-main ${isMono ? "font-mono" : ""}`}>
+          {value || <span className="font-normal text-sub/60">Not set</span>}
         </span>
+        {copyable && value && (
+          <button
+            type="button"
+            onClick={handleCopy}
+            title="Copy value"
+            className="grid size-6 cursor-pointer place-items-center rounded-md text-sub transition-colors hover:bg-white/[0.05] hover:text-main"
+          >
+            {copied ? <Check size={12} className="text-available" /> : <Copy size={12} />}
+          </button>
+        )}
         {badge}
       </dd>
     </div>
@@ -207,7 +218,7 @@ function EditProfileSheet({ isOpen, onClose, user, avatarUrl, onSave }) {
     try {
       const formData = new FormData();
       formData.append("name", name.trim());
-      formData.append("username", username.toLowerCase().replace(/\s+/g, ''));
+      formData.append("username", username.toLowerCase().replace(/\s+/g, ""));
       formData.append("phone", phone.trim());
       if (file) {
         formData.append("avatar", file);
@@ -227,7 +238,7 @@ function EditProfileSheet({ isOpen, onClose, user, avatarUrl, onSave }) {
       isOpen={isOpen}
       onClose={onClose}
       title="Edit Profile"
-      description="Update your account display identity, username handle, and avatar."
+      description="Update your display name, username handle, and profile photo."
       footer={
         <button
           type="submit"
@@ -240,37 +251,37 @@ function EditProfileSheet({ isOpen, onClose, user, avatarUrl, onSave }) {
       }
     >
       <form id="edit-profile-form" onSubmit={handleSubmit} className="space-y-4">
-        <div className="flex items-center gap-4 rounded-xl border border-border-divider/80 bg-card-panel/60 p-3.5">
+        <div className="flex items-center gap-4 rounded-xl border border-border-divider bg-app-bg p-3.5">
           <div className="relative shrink-0">
-            <div className="size-16 rounded-full border border-border-divider bg-app-bg p-0.5 shadow-sm">
-              <Avatar src={preview} name={name} size="20px" />
+            <div className="size-15 rounded-full border border-border-divider bg-card-panel p-0.5">
+              <Avatar src={preview} name={name} size="18px" />
             </div>
 
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               aria-label="Upload photo"
-              className={`absolute -bottom-1 -right-1 grid size-6 cursor-pointer place-items-center rounded-full border border-card-panel bg-primary-cyan text-app-bg transition-transform hover:scale-105 ${FOCUS}`}
+              className={`absolute -bottom-0.5 -right-0.5 grid size-6 cursor-pointer place-items-center rounded-full border border-card-panel bg-primary-cyan text-app-bg transition-transform hover:scale-105 ${FOCUS}`}
             >
-              <Camera size={13} weight="bold" />
+              <Camera size={12} weight="bold" />
             </button>
           </div>
 
-          <div className="flex-1 space-y-1">
+          <div className="flex-1 space-y-0.5">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className={`text-xs font-semibold text-primary-cyan hover:underline ${FOCUS}`}
+              className={`cursor-pointer text-xs font-semibold text-primary-cyan hover:underline ${FOCUS}`}
             >
-              {preview ? "Change Photo" : "Upload Photo"}
+              {preview ? "Change Avatar" : "Upload Avatar"}
             </button>
             <p className="text-[11px] text-sub">
-              Compressed automatically to WebP format before upload.
+              Automatically converted to WebP before upload.
             </p>
 
             {compressionStats && (
-              <div className="mt-1 flex items-center gap-1.5 font-mono text-[10px] font-bold text-emerald-400">
-                <ArrowsDownUp size={12} />
+              <div className="mt-1 flex items-center gap-1.5 font-mono text-[10px] font-semibold text-available">
+                <ArrowsDownUp size={11} />
                 <span>
                   {compressionStats.originalSizeKb} KB → {compressionStats.compressedSizeKb} KB (-{compressionStats.savingsPct}%)
                 </span>
@@ -288,8 +299,8 @@ function EditProfileSheet({ isOpen, onClose, user, avatarUrl, onSave }) {
         </div>
 
         <div>
-          <label htmlFor={nameId} className="mb-1 block font-mono text-xs font-medium uppercase tracking-wider text-sub">
-            Full Display Name
+          <label htmlFor={nameId} className="mb-1.5 block text-xs font-medium text-main">
+            Display Name
           </label>
           <input
             id={nameId}
@@ -303,8 +314,8 @@ function EditProfileSheet({ isOpen, onClose, user, avatarUrl, onSave }) {
         </div>
 
         <div>
-          <label htmlFor={usernameId} className="mb-1 block font-mono text-xs font-medium uppercase tracking-wider text-sub">
-            Username Handle (@)
+          <label htmlFor={usernameId} className="mb-1.5 block text-xs font-medium text-main">
+            Username Handle
           </label>
           <div className="relative flex items-center">
             <span className="absolute left-3 font-mono text-xs text-sub">@</span>
@@ -313,17 +324,17 @@ function EditProfileSheet({ isOpen, onClose, user, avatarUrl, onSave }) {
               type="text"
               required
               value={username}
-              onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s+/g, ''))}
+              onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s+/g, ""))}
               placeholder="joyal"
-              className={`${INPUT_CLASS} pl-8 font-mono`}
+              className={`${INPUT_CLASS} pl-7 font-mono`}
             />
           </div>
-          <p className="mt-1 font-mono text-[10px] text-sub">Lower-case only, no spaces.</p>
+          <p className="mt-1 text-[11px] text-sub">Lowercase letters and numbers only.</p>
         </div>
 
         <div>
-          <label htmlFor={phoneId} className="mb-1 block font-mono text-xs font-medium uppercase tracking-wider text-sub">
-            Phone Contact
+          <label htmlFor={phoneId} className="mb-1.5 block text-xs font-medium text-main">
+            Phone Number
           </label>
           <input
             id={phoneId}
@@ -335,9 +346,9 @@ function EditProfileSheet({ isOpen, onClose, user, avatarUrl, onSave }) {
           />
         </div>
 
-        <div className="flex items-center gap-2 rounded-lg border border-border-divider/60 bg-app-bg/50 p-3 text-xs text-sub">
-          <Key size={15} className="shrink-0 text-primary-cyan" />
-          <span>Email address and system access roles are managed by admins.</span>
+        <div className="flex items-center gap-2 rounded-lg border border-border-divider/70 bg-app-bg p-3 text-xs text-sub">
+          <Key size={14} className="shrink-0 text-sub" />
+          <span>Email address and workspace roles are managed by administrators.</span>
         </div>
       </form>
     </Sheet>
@@ -346,15 +357,12 @@ function EditProfileSheet({ isOpen, onClose, user, avatarUrl, onSave }) {
 
 export default function Profile() {
   const { user, isAdmin, setUser } = useAuth();
-  const reduceMotion = useReducedMotion();
 
   const [avatarUrl, setAvatarUrl] = useState(user?.photoUrl || null);
-  const [bgBroken, setBgBroken] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
 
   useEffect(() => {
     setAvatarUrl(user?.photoUrl || null);
-    setBgBroken(false);
   }, [user?.photoUrl]);
 
   const handleSave = async (formData) => {
@@ -364,97 +372,91 @@ export default function Profile() {
     if (setUser) {
       setUser((prev) => ({ ...prev, ...updatedUser }));
     }
-    notify.success("Profile updated successfully");
+    notify.success("Profile updated");
   };
 
-  const hasPhoto = Boolean(avatarUrl && !bgBroken);
   const userRole = user?.role || "staff";
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-20 font-body text-main">
-      {/* Header Banner Section */}
-      <motion.section
-        initial={reduceMotion ? false : { opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, ease: "easeOut" }}
-        className="relative overflow-hidden rounded-2xl border border-border-divider/80 bg-card-panel shadow-lg"
-      >
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 select-none">
-          {hasPhoto ? (
-            <>
-              <img
-                src={avatarUrl}
-                alt=""
-                onError={() => setBgBroken(true)}
-                className="size-full scale-125 object-cover opacity-40 blur-3xl saturate-150"
-              />
-              <div className="absolute inset-0 bg-gradient-to-b from-app-bg/20 via-app-bg/70 to-card-panel" />
-            </>
-          ) : (
-            <>
-              <div className="absolute inset-0" style={GRID_TEXTURE} />
-              <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-primary-cyan/10 via-primary-cyan/5 to-transparent" />
-            </>
-          )}
+    <div className="mx-auto max-w-3xl space-y-6 font-body text-main">
+      {/* Page Title */}
+      <div className="flex flex-col justify-between gap-3 border-b border-border-divider pb-5 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-main">
+            Account Settings
+          </h1>
+          <p className="mt-0.5 text-xs text-sub">
+            Manage your workspace identity, avatar, and contact information.
+          </p>
         </div>
 
-        <div className="relative flex flex-col items-center gap-5 px-6 pb-7 pt-10 text-center sm:flex-row sm:items-end sm:gap-6 sm:px-8 sm:pb-8 sm:pt-12 sm:text-left">
-          <div className="relative shrink-0">
-            <div className="size-28 rounded-full border-4 border-card-panel bg-app-bg shadow-2xl shadow-black/60 sm:size-32">
-              <Avatar src={avatarUrl} name={user?.name} size="36px" />
-            </div>
-            <button
-              type="button"
-              onClick={() => setEditOpen(true)}
-              aria-label="Change photo"
-              className={`absolute bottom-0 right-0 grid size-8 cursor-pointer place-items-center rounded-full border-2 border-card-panel bg-primary-cyan text-app-bg shadow-md transition-transform hover:scale-105 ${FOCUS}`}
-            >
-              <Camera size={15} weight="bold" />
-            </button>
-          </div>
+        <button
+          type="button"
+          onClick={() => setEditOpen(true)}
+          className={`inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 self-start rounded-lg bg-primary-cyan px-3.5 text-xs font-bold text-app-bg transition-all hover:brightness-110 sm:self-auto ${FOCUS}`}
+        >
+          <PencilSimple size={14} weight="bold" />
+          <span>Edit Profile</span>
+        </button>
+      </div>
 
-          <div className="min-w-0 flex-1 space-y-1">
-            <h1 className="truncate font-heading text-3xl font-extrabold tracking-tight text-main sm:text-4xl md:text-5xl">
-              {user?.name || "Grid Staff Member"}
-            </h1>
-
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-1 sm:justify-start">
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider ${
-                  isAdmin
-                    ? "border-primary-cyan/40 bg-primary-cyan/10 text-primary-cyan"
-                    : "border-border-divider bg-app-bg/80 text-sub"
-                }`}
+      {/* Primary Profile Card */}
+      <section className="rounded-xl border border-border-divider bg-card-panel p-5 sm:p-6">
+        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-4">
+            <div className="relative shrink-0">
+              <div className="size-16 rounded-full border border-border-divider bg-app-bg p-0.5 sm:size-18">
+                <Avatar src={avatarUrl} name={user?.name} size="22px" />
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditOpen(true)}
+                aria-label="Change avatar"
+                className={`absolute -bottom-0.5 -right-0.5 grid size-6 cursor-pointer place-items-center rounded-full border border-card-panel bg-app-bg text-main shadow-sm transition-colors hover:border-primary-cyan hover:text-primary-cyan ${FOCUS}`}
               >
-                <ShieldCheck size={13} weight="fill" /> {userRole}
-              </span>
+                <Camera size={12} weight="bold" />
+              </button>
+            </div>
 
-              {user?.username && (
-                <span className="inline-flex items-center gap-1 rounded-md border border-primary-cyan/30 bg-primary-cyan/10 px-2.5 py-0.5 font-mono text-[11px] font-bold tracking-wider text-primary-cyan">
-                  <At size={13} weight="bold" /> {user.username}
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="truncate font-heading text-lg font-bold text-main sm:text-xl">
+                  {user?.name || "Grid Operator"}
+                </h2>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${
+                    isAdmin
+                      ? "border-primary-cyan/30 bg-primary-cyan/10 text-primary-cyan"
+                      : "border-border-divider bg-app-bg text-sub"
+                  }`}
+                >
+                  <ShieldCheck size={12} weight="fill" />
+                  {userRole}
                 </span>
-              )}
+              </div>
+
+              <p className="font-mono text-xs text-sub">
+                {user?.username ? `@${user.username}` : user?.email || user?.userId || "operator"}
+              </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setEditOpen(true)}
-            className={`flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-border-divider/80 bg-app-bg px-3.5 font-mono text-xs font-semibold text-main transition-colors hover:border-primary-cyan/50 ${FOCUS}`}
-          >
-            <PencilSimple size={15} className="text-primary-cyan" />
-            <span>Edit Profile</span>
-          </button>
+          <div className="flex items-center gap-2 self-stretch border-t border-border-divider/60 pt-3 sm:self-center sm:border-t-0 sm:pt-0">
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-available/30 bg-available/10 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-available">
+              <span className="size-1.5 rounded-full bg-available" />
+              Active Account
+            </span>
+          </div>
         </div>
-      </motion.section>
+      </section>
 
-      {/* Specifications Grid */}
-      <section className="overflow-hidden rounded-2xl border border-border-divider/80 bg-card-panel shadow-xs">
-        <header className="border-b border-border-divider/80 px-6 py-3.5 flex items-center justify-between bg-app-bg/40">
-          <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-sub">
-            Account Specifications
-          </h2>
-          <IdentificationBadge size={18} className="text-primary-cyan" />
+      {/* Details Table */}
+      <section className="overflow-hidden rounded-xl border border-border-divider bg-card-panel">
+        <header className="flex items-center justify-between border-b border-border-divider bg-app-bg/50 px-5 py-3">
+          <h3 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-sub">
+            Workspace Credentials
+          </h3>
+          <IdentificationBadge size={15} className="text-sub" />
         </header>
 
         <dl className="divide-y divide-border-divider/60">
@@ -463,10 +465,11 @@ export default function Profile() {
             label="Operator ID"
             value={user?.userId || "GRID-STAFF"}
             isMono
+            copyable
           />
           <DetailRow
             icon={At}
-            label="Username Handle"
+            label="Username"
             value={user?.username ? `@${user.username}` : undefined}
             isMono
           />
@@ -474,55 +477,31 @@ export default function Profile() {
             icon={EnvelopeSimple}
             label="Email Address"
             value={user?.email}
+            copyable
           />
           <DetailRow
             icon={PhoneCall}
-            label="Contact Phone"
+            label="Phone Number"
             value={user?.phone}
             isMono
           />
           <DetailRow
             icon={User}
-            label="Role Permissions"
+            label="Access Role"
             value={userRole.toUpperCase()}
             isMono
             badge={
-              <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-400">
+              <span className="rounded border border-available/30 bg-available/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-available">
                 Verified
               </span>
             }
           />
           <DetailRow
             icon={CheckCircle}
-            label="Account Status"
-            value={user?.isActive ? "Active Operator" : "Inactive"}
-            badge={
-              <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-400">
-                Online
-              </span>
-            }
+            label="Status"
+            value={user?.isActive !== false ? "Active" : "Inactive"}
           />
         </dl>
-      </section>
-
-      {/* Security Info Card */}
-      <section className="rounded-2xl border border-border-divider/80 bg-card-panel p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-main font-bold text-sm">
-            <LockKey size={18} className="text-primary-cyan" />
-            <span>Security & Authentication</span>
-          </div>
-          <p className="text-xs text-sub">
-            Your login credentials are protected using salted bcrypt encryption.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => notify.info("Contact an administrator to issue a password reset request.")}
-          className={`h-9 px-4 rounded-xl border border-border-divider bg-app-bg text-xs font-mono font-bold text-sub hover:text-main hover:border-primary-cyan/40 cursor-pointer transition-colors ${FOCUS}`}
-        >
-          Reset Password
-        </button>
       </section>
 
       <EditProfileSheet

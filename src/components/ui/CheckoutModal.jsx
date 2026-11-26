@@ -1,13 +1,14 @@
 // src/components/ui/CheckoutModal.jsx
 import { useState, useEffect } from "react";
-import { PiMoney, PiQrCode, PiSplitVertical } from "react-icons/pi";
+import { Money, QrCode, SplitVertical } from "@phosphor-icons/react";
 import { formatINR } from "../../utils/format";
+import { notify } from "../../utils/toastController";
 import Sheet, { OptionCard, PRIMARY_BTN } from "./Sheet";
 
 const PAYMENT_OPTIONS = [
-  { value: "Cash", label: "Cash", icon: PiMoney },
-  { value: "UPI/GPay", label: "UPI / GPay", icon: PiQrCode },
-  { value: "Split", label: "Split (Cash + UPI)", icon: PiSplitVertical },
+  { value: "Cash", label: "Cash", icon: Money },
+  { value: "UPI/GPay", label: "UPI / GPay", icon: QrCode },
+  { value: "Split", label: "Split", icon: SplitVertical },
 ];
 
 export default function CheckoutModal({ screen, isOpen, onClose, onConfirm }) {
@@ -30,7 +31,6 @@ export default function CheckoutModal({ screen, isOpen, onClose, onConfirm }) {
     }
   }, [isOpen, session]);
 
-  // Handle auto-balancing split amounts
   const handleTotalChange = (val) => {
     setAmount(val);
     if (paymentType === "Split") {
@@ -59,7 +59,7 @@ export default function CheckoutModal({ screen, isOpen, onClose, onConfirm }) {
       const cash = Number(cashAmount);
       const upi = Number(upiAmount);
       if (cash + upi !== finalCost) {
-        alert("Cash amount + UPI amount must equal the total final cost.");
+        notify.error("Cash + UPI amount must equal the final total.");
         return;
       }
       splitDetails = { cashAmount: cash, upiAmount: upi };
@@ -78,7 +78,7 @@ export default function CheckoutModal({ screen, isOpen, onClose, onConfirm }) {
     <Sheet
       isOpen={isOpen}
       onClose={onClose}
-      title="Checkout"
+      title="Checkout Session"
       description={screen?.name}
       footer={
         <button type="submit" form="checkout-form" className={PRIMARY_BTN}>
@@ -86,24 +86,26 @@ export default function CheckoutModal({ screen, isOpen, onClose, onConfirm }) {
         </button>
       }
     >
-      <form id="checkout-form" onSubmit={handleSubmit} className="space-y-5">
-        <dl className="grid grid-cols-2 gap-4 rounded-lg border border-border-divider bg-app-bg p-4">
+      <form id="checkout-form" onSubmit={handleSubmit} className="space-y-4">
+        <dl className="grid grid-cols-2 gap-4 rounded-lg border border-border-divider bg-app-bg p-3.5">
           <div className="min-w-0">
-            <dt className="text-xs text-sub">Player ({session?.mode})</dt>
-            <dd className="truncate text-sm font-semibold text-main">
+            <dt className="text-[11px] text-sub">
+              Player ({session?.mode === "GTA6_Launch" ? "GTA 6" : session?.mode})
+            </dt>
+            <dd className="mt-0.5 truncate text-sm font-semibold text-main">
               {session?.player}
             </dd>
           </div>
           <div className="text-right">
-            <dt className="text-xs text-sub">Total Duration</dt>
-            <dd className="font-mono text-sm font-bold tabular-nums text-main">
-              {session?.duration}&nbsp;Mins
+            <dt className="text-[11px] text-sub">Duration</dt>
+            <dd className="mt-0.5 font-mono text-sm font-bold tabular-nums text-main">
+              {session?.duration}&nbsp;min
             </dd>
           </div>
         </dl>
 
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium text-main">
+          <legend className="mb-1.5 text-xs font-medium text-main">
             Payment Method
           </legend>
           <div className="grid grid-cols-3 gap-2">
@@ -122,7 +124,7 @@ export default function CheckoutModal({ screen, isOpen, onClose, onConfirm }) {
                   }
                 }}
               >
-                <Icon aria-hidden="true" className="mb-1 text-xl" />
+                <Icon size={18} aria-hidden="true" className="mb-1" />
                 <span className="text-xs font-semibold">{label}</span>
               </OptionCard>
             ))}
@@ -132,12 +134,12 @@ export default function CheckoutModal({ screen, isOpen, onClose, onConfirm }) {
         <div>
           <label
             htmlFor="checkout-amount"
-            className="mb-1.5 block text-sm font-medium text-main"
+            className="mb-1.5 block text-xs font-medium text-main"
           >
             Final Amount
           </label>
-          <div className="flex h-16 items-center gap-2 rounded-lg border border-border-divider bg-app-bg px-4 transition-colors duration-150 focus-within:border-primary-cyan focus-within:ring-2 focus-within:ring-primary-cyan/40">
-            <span aria-hidden="true" className="font-mono text-2xl text-sub">
+          <div className="flex h-14 items-center gap-2 rounded-lg border border-border-divider bg-app-bg px-3.5 transition-colors duration-150 focus-within:border-primary-cyan focus-within:ring-1 focus-within:ring-primary-cyan/40">
+            <span aria-hidden="true" className="font-mono text-xl text-sub">
               ₹
             </span>
             <input
@@ -151,38 +153,38 @@ export default function CheckoutModal({ screen, isOpen, onClose, onConfirm }) {
               autoComplete="off"
               value={amount}
               onChange={(e) => handleTotalChange(e.target.value)}
-              className="w-full bg-transparent font-mono text-3xl font-bold tabular-nums text-available focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              className="w-full bg-transparent font-mono text-2xl font-bold tabular-nums text-available focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             />
           </div>
-          <p className="mt-1.5 text-xs text-sub">
-            Estimated {formatINR(estimatedCost)}. Edit if final amount differs.
+          <p className="mt-1 text-[11px] text-sub">
+            Estimated {formatINR(estimatedCost)}. Adjust if needed.
           </p>
         </div>
 
         {paymentType === "Split" && (
-          <div className="space-y-3 rounded-xl border border-border-divider bg-app-bg/60 p-3.5">
-            <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-primary-cyan">
+          <div className="space-y-2.5 rounded-lg border border-border-divider bg-app-bg/60 p-3">
+            <h4 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-primary-cyan">
               Split Breakdown
             </h4>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="mb-1 block text-xs text-sub">Cash (₹)</label>
+                <label className="mb-1 block text-[11px] text-sub">Cash (₹)</label>
                 <input
                   type="number"
                   min={0}
                   value={cashAmount}
                   onChange={(e) => handleCashChange(e.target.value)}
-                  className="h-10 w-full rounded-lg border border-border-divider bg-app-bg px-3 font-mono text-sm font-bold text-main focus:border-primary-cyan focus:outline-none"
+                  className="h-9 w-full rounded-lg border border-border-divider bg-app-bg px-2.5 font-mono text-xs font-bold text-main focus:border-primary-cyan focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs text-sub">UPI / GPay (₹)</label>
+                <label className="mb-1 block text-[11px] text-sub">UPI / GPay (₹)</label>
                 <input
                   type="number"
                   min={0}
                   value={upiAmount}
                   readOnly
-                  className="h-10 w-full rounded-lg border border-border-divider bg-app-bg/50 px-3 font-mono text-sm font-bold text-main/80 focus:outline-none"
+                  className="h-9 w-full rounded-lg border border-border-divider bg-app-bg/50 px-2.5 font-mono text-xs font-bold text-main/80 focus:outline-none"
                 />
               </div>
             </div>

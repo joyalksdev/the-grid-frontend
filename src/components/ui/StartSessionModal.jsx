@@ -11,7 +11,7 @@ const MODE_OPTIONS = [
   { value: "Dual", label: "Dual", detail: "2 Players" },
   { value: "Triple", label: "Triple", detail: "3 Players" },
   { value: "Big", label: "Big Mode", detail: "4 Players" },
-  { value: "GTA6_Launch", label: "GTA VI", detail: "1 Player" },
+  { value: "GTA 6", label: "GTA 6", detail: "1 Player", isGta6: true },
 ];
 
 const COLS = { 3: "grid-cols-3", 4: "grid-cols-4" };
@@ -20,18 +20,16 @@ export default function StartSessionModal({ screen, isOpen, onClose, onSubmit })
   const { matrix, calculateSessionCost } = usePricing();
   const [player, setPlayer] = useState("");
   const [mode, setMode] = useState("Single");
-  const [duration, setDuration] = useState(30); // minutes, or "custom"
-  const [custom, setCustom] = useState(null); // { minutes, cost } from the calculator
+  const [duration, setDuration] = useState(30);
+  const [custom, setCustom] = useState(null);
 
   const screenIdentifier = screen?.screenId || screen?.id || screen?._id;
-  
-  // Updated to correctly target Screen 3 and SimDrive type from database
+
   const isSimDriveScreen =
     Number(screenIdentifier) === 3 ||
     screen?.type?.toLowerCase() === "simdrive" ||
     screen?.type?.toLowerCase().includes("hybrid");
 
-  // Dynamically derive duration keys from the current DB matrix for selected mode
   const availableDurations = useMemo(() => {
     const sessionTable = matrix?.[mode]?.sessions || {};
     const keys = Object.keys(sessionTable).map(Number).sort((a, b) => a - b);
@@ -43,8 +41,7 @@ export default function StartSessionModal({ screen, isOpen, onClose, onSubmit })
       setPlayer("");
       const defaultMode = isSimDriveScreen ? "SimDrive" : "Single";
       setMode(defaultMode);
-      
-      // Auto-select 30 min if available in matrix, else default to the first duration tier
+
       const sessionTable = matrix?.[defaultMode]?.sessions || {};
       const keys = Object.keys(sessionTable).map(Number).sort((a, b) => a - b);
       const initialDuration = keys.includes(30) ? 30 : keys[0] || 30;
@@ -65,7 +62,13 @@ export default function StartSessionModal({ screen, isOpen, onClose, onSubmit })
   const modes = MODE_OPTIONS.filter((o) => !o.simOnly || isSimDriveScreen);
 
   const getPlayersCount = (selectedMode) => {
-    if (selectedMode === "SimDrive" || selectedMode === "Single") return 1;
+    if (
+      selectedMode === "SimDrive" ||
+      selectedMode === "Single" ||
+      selectedMode === "GTA 6" ||
+      selectedMode === "GTA6_Launch"
+    )
+      return 1;
     if (selectedMode === "Dual") return 2;
     if (selectedMode === "Triple") return 3;
     if (selectedMode === "Party") return 7;
@@ -74,7 +77,6 @@ export default function StartSessionModal({ screen, isOpen, onClose, onSubmit })
 
   const handleModeChange = (value) => {
     setMode(value);
-    // Reset to standard duration tier if current choice isn't in new mode
     const newKeys = Object.keys(matrix?.[value]?.sessions || {}).map(Number);
     if (!isCustom && !newKeys.includes(Number(duration))) {
       setDuration(newKeys.includes(30) ? 30 : newKeys[0] || 30);
@@ -122,12 +124,12 @@ export default function StartSessionModal({ screen, isOpen, onClose, onSubmit })
       <form
         id="start-session-form"
         onSubmit={handleSubmit}
-        className="space-y-5"
+        className="space-y-4"
       >
         <div>
           <label
             htmlFor="start-player-name"
-            className="mb-1.5 block text-sm font-medium text-main"
+            className="mb-1.5 block text-xs font-medium text-main"
           >
             Player Name
           </label>
@@ -139,14 +141,13 @@ export default function StartSessionModal({ screen, isOpen, onClose, onSubmit })
             spellCheck={false}
             value={player}
             onChange={(e) => setPlayer(e.target.value)}
-            placeholder="e.g., Rahul…"
+            placeholder="e.g., Rahul (optional, defaults to Guest)"
             className={INPUT_CLASS}
           />
-          <p className="mt-1.5 text-xs text-sub">Leave blank to use Guest.</p>
         </div>
 
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium text-main">
+          <legend className="mb-1.5 text-xs font-medium text-main">
             Gaming Mode
           </legend>
           <div
@@ -159,19 +160,34 @@ export default function StartSessionModal({ screen, isOpen, onClose, onSubmit })
                 key={`mode-option-${o.value}`}
                 name="start-mode"
                 value={o.value}
+                variant={o.isGta6 ? "gta6" : "default"}
                 checked={mode === o.value}
                 onChange={() => handleModeChange(o.value)}
               >
-                <span className="text-sm font-semibold">{o.label}</span>
-                <span className="text-xs text-sub">{o.detail}</span>
+                {o.isGta6 ? (
+                  <span className="inline-flex items-center justify-center gap-1.5">
+                    <img
+                      src="/gta-6-logo.png"
+                      alt="GTA 6"
+                      className="h-4 w-auto object-contain"
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
+                    />
+                    <span className="text-xs font-bold text-fuchsia-300">{o.label}</span>
+                  </span>
+                ) : (
+                  <span className="text-xs font-semibold">{o.label}</span>
+                )}
+                <span className="text-[11px] text-sub">{o.detail}</span>
               </OptionCard>
             ))}
           </div>
         </fieldset>
 
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium text-main">
-            Session Time
+          <legend className="mb-1.5 text-xs font-medium text-main">
+            Duration
           </legend>
           <div className={`grid gap-2 ${COLS[availableDurations.length + 1] || "grid-cols-4"}`}>
             {availableDurations.map((mins) => (
@@ -182,10 +198,10 @@ export default function StartSessionModal({ screen, isOpen, onClose, onSubmit })
                 checked={duration === mins}
                 onChange={() => setDuration(mins)}
               >
-                <span className="font-mono text-sm font-bold tabular-nums">
+                <span className="font-mono text-xs font-bold tabular-nums">
                   {mins >= 60 && mins % 60 === 0
-                    ? `${mins / 60}\u00A0Hr`
-                    : `${mins}\u00A0Mins`}
+                    ? `${mins / 60}\u00A0hr`
+                    : `${mins}\u00A0min`}
                 </span>
               </OptionCard>
             ))}
@@ -196,16 +212,16 @@ export default function StartSessionModal({ screen, isOpen, onClose, onSubmit })
               checked={isCustom}
               onChange={() => setDuration("custom")}
             >
-              <span className="text-sm font-semibold">Custom</span>
+              <span className="text-xs font-semibold">Custom</span>
             </OptionCard>
           </div>
         </fieldset>
 
         {isCustom && <PriceCalculator mode={mode} onChange={setCustom} />}
 
-        <div className="flex items-center justify-between rounded-lg border border-border-divider bg-app-bg p-4">
-          <span className="text-sm text-sub">Session Total</span>
-          <span className="font-mono text-2xl font-bold tabular-nums text-available">
+        <div className="flex items-center justify-between rounded-lg border border-border-divider bg-app-bg p-3.5">
+          <span className="text-xs text-sub">Session Total</span>
+          <span className="font-mono text-xl font-bold tabular-nums text-available">
             {formatINR(calculatedCost)}
           </span>
         </div>

@@ -65,7 +65,7 @@ export default function OperationalHealth({ hardwareStats, taskStats }) {
               initial={{ width: 0 }}
               animate={{ width: `${taskStats.completionRatePct}%` }}
               transition={{ duration: 0.6, ease: "easeOut" }}
-              className="h-full rounded-full bg-gradient-to-r.from-emerald-500 bg-emerald-400 shadow-sm shadow-emerald-500/20"
+              className="h-full rounded-full bg-available"
             />
           </div>
 

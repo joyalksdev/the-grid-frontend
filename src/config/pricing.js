@@ -19,12 +19,21 @@ export const PRICING_MATRIX = {
   SimDrive: {
     sessions: { 15: 90, 30: 170, 60: 290 },
     extensions: { 15: 80, 30: 150, 60: 260 }
+  },
+  'GTA 6': {
+    sessions: { 30: 150, 60: 250 },
+    extensions: { 30: 130, 60: 230 }
   }
 };
 
+function normalizeMode(mode) {
+  if (mode === 'GTA6_Launch' || mode === 'GTA6' || mode === 'GTA 6') return 'GTA 6';
+  return mode;
+}
+
 export const calculateSessionCost = (mode, duration, isExtension = false) => {
   const category = isExtension ? 'extensions' : 'sessions';
-  const modePricing = PRICING_MATRIX[mode];
+  const modePricing = PRICING_MATRIX[normalizeMode(mode)];
 
   if (!modePricing || !modePricing[category] || !modePricing[category][duration]) {
     return 0;
@@ -46,7 +55,7 @@ const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 
 /** Sorted [{ minutes, price }] for a mode. Empty array if the mode is unknown. */
 export const getTiers = (mode, isExtension = false) => {
-  const table = PRICING_MATRIX[mode]?.[isExtension ? 'extensions' : 'sessions'] || {};
+  const table = PRICING_MATRIX[normalizeMode(mode)]?.[isExtension ? 'extensions' : 'sessions'] || {};
   return Object.entries(table)
     .map(([minutes, price]) => ({ minutes: Number(minutes), price: Number(price) }))
     .filter((t) => t.minutes > 0 && t.price > 0)

@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import {
   CurrencyInr,
   QrCode,
-  Sparkle,
+  ChartBar,
   ShareNetwork,
   Copy,
   WhatsappLogo,
@@ -19,13 +19,13 @@ const FOCUS =
 
 function StatPill({ icon: Icon, tone, label, value }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-xl border border-border-divider bg-card-panel px-3.5 py-2.5">
-      <span className={`grid size-8 shrink-0 place-items-center rounded-lg bg-app-bg ${tone}`}>
-        <Icon size={16} aria-hidden="true" />
+    <div className="flex items-center gap-2.5 rounded-xl border border-border-divider bg-card-panel px-3 py-2">
+      <span className={`grid size-7 shrink-0 place-items-center rounded-lg bg-app-bg ${tone}`}>
+        <Icon size={15} aria-hidden="true" />
       </span>
       <div className="min-w-0">
-        <p className="text-[10px] uppercase tracking-wider text-sub">{label}</p>
-        <p className="font-mono text-sm font-bold tabular-nums text-main">{value}</p>
+        <p className="font-mono text-[9px] uppercase tracking-wider text-sub">{label}</p>
+        <p className="font-mono text-xs font-bold tabular-nums text-main">{value}</p>
       </div>
     </div>
   );
@@ -47,22 +47,22 @@ function ShareRevenueSheet({ isOpen, onClose, link }) {
     <Sheet
       isOpen={isOpen}
       onClose={onClose}
-      title="Share Today's Revenue"
-      description="Send this to the owner no need to read out numbers."
+      title="Share Daily Revenue"
+      description="Share today's summary link with the owner."
     >
       <div className="space-y-4">
         <div>
-          <label htmlFor={inputId} className="mb-1.5 block text-sm font-medium text-main">
-            Shareable Link
+          <label htmlFor={inputId} className="mb-1.5 block text-xs font-medium text-main">
+            Report Link
           </label>
-          <div className="flex h-11 items-center gap-2 rounded-lg border border-border-divider bg-app-bg px-3">
-            <LinkSimple size={16} aria-hidden="true" className="shrink-0 text-sub" />
+          <div className="flex h-10 items-center gap-2 rounded-lg border border-border-divider bg-app-bg px-3">
+            <LinkSimple size={15} aria-hidden="true" className="shrink-0 text-sub" />
             <input
               id={inputId}
               readOnly
               value={link}
               onFocus={(e) => e.target.select()}
-              className="w-full truncate bg-transparent text-sm text-main focus:outline-none"
+              className="w-full truncate bg-transparent font-mono text-xs text-main focus:outline-none"
             />
           </div>
         </div>
@@ -71,18 +71,18 @@ function ShareRevenueSheet({ isOpen, onClose, link }) {
           <button
             type="button"
             onClick={copy}
-            className={`flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-divider text-sm font-semibold text-main transition-colors duration-150 hover:border-sub motion-reduce:transition-none touch-manipulation ${FOCUS}`}
+            className={`flex h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-divider text-xs font-semibold text-main transition-colors duration-150 hover:border-sub motion-reduce:transition-none touch-manipulation ${FOCUS}`}
           >
-            <Copy size={16} aria-hidden="true" />
+            <Copy size={15} aria-hidden="true" />
             Copy Link
           </button>
           <a
             href={whatsappHref}
             target="_blank"
             rel="noopener noreferrer"
-            className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-available text-sm font-semibold text-app-bg transition-colors duration-150 hover:bg-available/90 motion-reduce:transition-none touch-manipulation ${FOCUS}`}
+            className={`flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-available text-xs font-bold text-app-bg transition-colors duration-150 hover:bg-available/90 motion-reduce:transition-none touch-manipulation ${FOCUS}`}
           >
-            <WhatsappLogo size={16} weight="fill" aria-hidden="true" />
+            <WhatsappLogo size={15} weight="fill" aria-hidden="true" />
             WhatsApp
           </a>
         </div>
@@ -95,7 +95,6 @@ export default function RevenueSummary({ logs = [], isOwner = false, dayClosed =
   const navigate = useNavigate();
   const [shareOpen, setShareOpen] = useState(false);
 
-  // Accumulate cash from pure Cash logs AND cash portion of Split logs
   const totalCash = logs.reduce((sum, l) => {
     const p = String(l.payment).toLowerCase();
     if (p === "cash") {
@@ -107,7 +106,6 @@ export default function RevenueSummary({ logs = [], isOwner = false, dayClosed =
     return sum;
   }, 0);
 
-  // Accumulate UPI from pure UPI/GPay logs AND UPI portion of Split logs
   const totalGPay = logs.reduce((sum, l) => {
     const p = String(l.payment).toLowerCase();
     if (p.includes("upi") || p.includes("gpay")) {
@@ -123,7 +121,7 @@ export default function RevenueSummary({ logs = [], isOwner = false, dayClosed =
   const shareLink = `${window.location.origin}/logs/revenue`;
 
   return (
-    <div className="flex flex-wrap items-center gap-2.5">
+    <div className="flex flex-wrap items-center gap-2">
       <StatPill icon={CurrencyInr} tone="text-available" label="Cash" value={formatINR(totalCash)} />
       <StatPill icon={QrCode} tone="text-primary-cyan" label="UPI / GPay" value={formatINR(totalGPay)} />
       <StatPill icon={CurrencyInr} tone="text-main" label="Total" value={formatINR(totalRevenue)} />
@@ -135,10 +133,10 @@ export default function RevenueSummary({ logs = [], isOwner = false, dayClosed =
             onClick={() => navigate("/logs/revenue")}
             disabled={!dayClosed}
             title={!dayClosed ? "Available after closing today's accounts" : undefined}
-            className={`flex h-10 cursor-pointer items-center gap-2 rounded-full bg-primary-cyan px-4 text-sm font-semibold text-app-bg transition-colors duration-150 hover:bg-primary-cyan/90 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none touch-manipulation ${FOCUS} focus-visible:ring-offset-2 focus-visible:ring-offset-app-bg`}
+            className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-primary-cyan px-3.5 text-xs font-bold text-app-bg transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
           >
-            <Sparkle size={16} weight="fill" aria-hidden="true" />
-            See Today&rsquo;s Revenue
+            <ChartBar size={15} weight="bold" aria-hidden="true" />
+            Daily Report
           </button>
         ) : (
           <button
@@ -146,10 +144,10 @@ export default function RevenueSummary({ logs = [], isOwner = false, dayClosed =
             onClick={() => setShareOpen(true)}
             disabled={!dayClosed}
             title={!dayClosed ? "Available after closing today's accounts" : undefined}
-            className={`flex h-10 cursor-pointer items-center gap-2 rounded-full border border-border-divider bg-card-panel px-4 text-sm font-semibold text-main transition-colors duration-150 hover:border-sub disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none touch-manipulation ${FOCUS}`}
+            className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border-divider bg-card-panel px-3.5 text-xs font-semibold text-main transition-colors hover:border-sub disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
           >
-            <ShareNetwork size={16} aria-hidden="true" />
-            Share Today&rsquo;s Revenue
+            <ShareNetwork size={15} aria-hidden="true" />
+            Share Summary
           </button>
         )}
       </div>

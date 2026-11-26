@@ -128,37 +128,37 @@ export default function PricingManagerPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 pb-24 font-body text-main">
+    <div className="space-y-6 font-body text-main">
       {/* Header Banner */}
-      <div className="flex flex-col gap-4 border-b border-border-divider/70 pb-6 md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-4 border-b border-border-divider pb-5 md:flex-row md:items-center md:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="font-heading text-2xl font-bold tracking-tight text-main md:text-3xl">
-              Pricing & Duration Matrix
+            <h1 className="font-heading text-2xl font-bold tracking-tight text-main">
+              Pricing Matrix
             </h1>
             {!canEdit && (
               <span
                 title={readOnlyTooltip}
-                className="inline-flex items-center gap-1.5 rounded-full border border-warning/30 bg-warning/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-warning"
+                className="inline-flex items-center gap-1 rounded-md border border-warning/30 bg-warning/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-warning"
               >
-                <Lock size={12} /> Read-Only Mode
+                <Lock size={11} /> Read-Only
               </span>
             )}
           </div>
-          <p className="mt-1 text-xs text-sub md:text-sm">
-            Configure session block durations (time) and pricing rates with live lounge synchronization.
+          <p className="mt-0.5 text-xs text-sub">
+            Configure base session durations and extension rates per gaming mode.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {canEdit ? (
             <>
               <button
                 type="button"
                 onClick={() => setResetModalOpen(true)}
-                className={`flex h-11 items-center gap-2 rounded-xl border border-border-divider bg-card-panel px-4 font-mono text-xs font-bold text-sub transition-colors hover:border-sub hover:text-main cursor-pointer ${FOCUS}`}
+                className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-border-divider bg-card-panel px-3.5 text-xs font-semibold text-sub transition-colors hover:border-sub hover:text-main ${FOCUS}`}
               >
-                <ArrowsCounterClockwise size={16} />
+                <ArrowsCounterClockwise size={14} />
                 <span>Reset Defaults</span>
               </button>
 
@@ -166,10 +166,10 @@ export default function PricingManagerPage() {
                 type="button"
                 onClick={handleSaveMatrix}
                 disabled={savingMatrix}
-                className={`flex h-11 items-center gap-2 rounded-xl bg-primary-cyan px-5 font-mono text-xs font-bold uppercase tracking-wider text-app-bg shadow-lg transition-all hover:bg-primary-cyan/90 cursor-pointer ${FOCUS}`}
+                className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-primary-cyan px-4 text-xs font-bold text-app-bg transition-all hover:brightness-110 disabled:opacity-50 ${FOCUS}`}
               >
-                <FloppyDisk size={16} weight="bold" />
-                {savingMatrix ? "Saving..." : "Save Rate Matrix"}
+                <FloppyDisk size={15} weight="bold" />
+                {savingMatrix ? "Saving..." : "Save Changes"}
               </button>
             </>
           ) : (
@@ -177,27 +177,14 @@ export default function PricingManagerPage() {
               <button
                 type="button"
                 disabled
-                className="flex h-11 items-center gap-2 rounded-xl border border-border-divider bg-card-panel/50 px-5 font-mono text-xs font-bold text-sub/50 cursor-not-allowed"
+                className="flex h-9 cursor-not-allowed items-center gap-1.5 rounded-lg border border-border-divider bg-card-panel/50 px-4 text-xs font-semibold text-sub/50"
               >
-                <Lock size={14} /> Save Rate Matrix
+                <Lock size={13} /> Save Changes
               </button>
             </Tooltip>
           )}
         </div>
       </div>
-
-      {/* Guide Info Card */}
-      <section className="relative overflow-hidden rounded-2xl border border-primary-cyan/20 bg-card-panel/70 p-5 shadow-sm backdrop-blur-md">
-        <div className="flex items-center gap-2.5 border-b border-border-divider/60 pb-3 text-primary-cyan">
-          <Lightbulb size={20} weight="fill" />
-          <h3 className="font-heading text-sm font-bold uppercase tracking-wider text-main">
-            Real-Time Matrix Control
-          </h3>
-        </div>
-        <p className="mt-3 text-xs leading-relaxed text-sub">
-          Edit minute durations and price tiers below. Changes propagate instantly via WebSockets to all connected client terminals and staff check-in dashboards upon saving.
-        </p>
-      </section>
 
       {/* Mode Selector Tabs */}
       <div className="flex overflow-x-auto border-b border-border-divider gap-2 pb-3 no-scrollbar">

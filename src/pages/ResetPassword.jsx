@@ -173,7 +173,7 @@ export default function ResetPassword() {
 
               <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
                 <div>
-                  <label htmlFor="password" class="mb-1.5 block text-sm font-medium text-main">
+                  <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-main">
                     New Password
                   </label>
                   <div className="group relative">
@@ -210,7 +210,7 @@ export default function ResetPassword() {
                 </div>
 
                 <div>
-                  <label htmlFor="confirmPassword" class="mb-1.5 block text-sm font-medium text-main">
+                  <label htmlFor="confirmPassword" className="mb-1.5 block text-sm font-medium text-main">
                     Confirm New Password
                   </label>
                   <div className="group relative">
@@ -250,7 +250,7 @@ export default function ResetPassword() {
                   type="submit"
                   disabled={loading}
                   aria-busy={loading}
-                  className="mt-2 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-main text-sm font-semibold text-app-bg transition-colors duration-150 hover:bg-main/90 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-card-panel sm:h-11"
+                  className="mt-2 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary-cyan text-xs font-bold text-app-bg transition-all duration-150 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-card-panel"
                 >
                   {loading ? (
                     <>

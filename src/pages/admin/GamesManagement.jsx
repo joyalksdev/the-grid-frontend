@@ -12,12 +12,17 @@ import {
   Eye,
   EyeSlash,
   Users,
+  Funnel,
+  CaretDown,
+  Check,
+  X,
 } from "@phosphor-icons/react";
 import { gameService } from "../../services/gameService";
 import { screenService } from "../../services/screenService";
 import { notify } from "../../utils/toastController";
 import Loader from "../../components/ui/Loader";
 import ConfirmModal from "../../components/ui/ConfirmModal";
+import Dropdown from "../../components/ui/Dropdown";
 import { INPUT_CLASS } from "../../components/ui/Sheet";
 import GameFormSheet from "../../components/games/GameFormSheet";
 import { EMPTY_GAME_FORM, getModeLabel } from "../../constants/games";
@@ -28,6 +33,14 @@ const ICON_BTN =
   "size-7 rounded-lg bg-black/70 backdrop-blur-md text-white flex items-center justify-center transition-colors cursor-pointer";
 
 const idOf = (ref) => ref?._id || ref;
+
+function parseGenres(genreStr) {
+  if (!genreStr) return [];
+  return String(genreStr)
+    .split(",")
+    .map((g) => g.trim().replace(/\.+$/, "").trim())
+    .filter(Boolean);
+}
 
 function gameToForm(game) {
   return {
@@ -59,6 +72,7 @@ export default function GamesManagement() {
   const [viewMode, setViewMode] = useState("store"); // "store" | "admin_columns"
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedGenre, setSelectedGenre] = useState("all");
+  const [selectedScreen, setSelectedScreen] = useState("all");
 
   // Form sheet
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -99,19 +113,72 @@ export default function GamesManagement() {
     });
 
   const genres = useMemo(() => {
-    const set = new Set(games.map((g) => g.genre).filter(Boolean));
-    return ["all", ...Array.from(set)];
+    const map = new Map();
+    games.forEach((g) => {
+      parseGenres(g.genre).forEach((tag) => {
+        const key = tag.toLowerCase();
+        if (!map.has(key)) map.set(key, tag);
+      });
+    });
+    const sorted = Array.from(map.values()).sort((a, b) => a.localeCompare(b));
+    return ["all", ...sorted];
   }, [games]);
 
   const filteredGames = useMemo(() => {
     const q = searchQuery.toLowerCase();
     return games.filter((g) => {
+      const tags = parseGenres(g.genre);
       const matchQuery =
-        g.title.toLowerCase().includes(q) || (g.genre || "").toLowerCase().includes(q);
-      const matchGenre = selectedGenre === "all" || g.genre === selectedGenre;
-      return matchQuery && matchGenre;
+        g.title.toLowerCase().includes(q) ||
+        tags.some((t) => t.toLowerCase().includes(q));
+      const matchGenre =
+        selectedGenre === "all" ||
+        tags.some((t) => t.toLowerCase() === selectedGenre.toLowerCase());
+      const matchScreen =
+        selectedScreen === "all" ||
+        (g.availableScreens || []).some(
+          (s) => String(idOf(s)) === String(selectedScreen)
+        );
+      return matchQuery && matchGenre && matchScreen;
     });
-  }, [games, searchQuery, selectedGenre]);
+  }, [games, searchQuery, selectedGenre, selectedScreen]);
+
+  const genreDropdownItems = useMemo(() => {
+    return genres.map((genre) => ({
+      label: genre === "all" ? "All Genres" : genre,
+      icon:
+        selectedGenre.toLowerCase() === genre.toLowerCase() ? (
+          <Check size={14} weight="bold" className="text-primary-cyan" />
+        ) : null,
+      onClick: () => setSelectedGenre(genre),
+    }));
+  }, [genres, selectedGenre]);
+
+  const activeScreenLabel = useMemo(() => {
+    if (selectedScreen === "all") return "All Screens";
+    const found = screens.find((s) => String(s._id) === String(selectedScreen));
+    return found?.name || "Station";
+  }, [selectedScreen, screens]);
+
+  const screenDropdownItems = useMemo(() => {
+    const allItem = {
+      label: "All Screens",
+      icon:
+        selectedScreen === "all" ? (
+          <Check size={14} weight="bold" className="text-primary-cyan" />
+        ) : null,
+      onClick: () => setSelectedScreen("all"),
+    };
+    const items = screens.map((s) => ({
+      label: s.name || "Station",
+      icon:
+        String(selectedScreen) === String(s._id) ? (
+          <Check size={14} weight="bold" className="text-primary-cyan" />
+        ) : null,
+      onClick: () => setSelectedScreen(s._id),
+    }));
+    return [allItem, ...items];
+  }, [screens, selectedScreen]);
 
   /* ---------------- form handlers ---------------- */
 
@@ -215,35 +282,35 @@ export default function GamesManagement() {
   /* ---------------- render ---------------- */
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-24 font-body text-main px-4 sm:px-6">
+    <div className="space-y-5 font-body text-main">
       {/* Header */}
-      <div className="flex flex-col gap-4 border-b border-border-divider/75 pb-6 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 border-b border-border-divider pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-main md:text-3xl">
-            Games Library
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-main">
+            Games Catalog
           </h1>
-          <p className="mt-1 text-xs text-sub sm:text-sm">
-            Manage artwork, play modes, and station assignments. {games.length} titles.
+          <p className="mt-0.5 text-xs text-sub">
+            Manage titles, modes, and station assignments ({games.length} titles).
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="flex rounded-xl border border-border-divider bg-app-bg p-1">
+        <div className="flex items-center gap-2">
+          <div className="flex rounded-xl border border-border-divider bg-card-panel p-1">
             {[
-              { key: "store", label: "Library", icon: GameController },
+              { key: "store", label: "Catalog", icon: GameController },
               { key: "admin_columns", label: "Station Matrix", icon: ArrowsLeftRight },
             ].map(({ key, label, icon: Icon }) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setViewMode(key)}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                   viewMode === key
-                    ? "bg-primary-cyan text-app-bg font-bold shadow-sm"
+                    ? "bg-app-bg text-main ring-1 ring-border-divider"
                     : "text-sub hover:text-main"
                 }`}
               >
-                <Icon size={14} /> {label}
+                <Icon size={14} className={viewMode === key ? "text-primary-cyan" : ""} /> {label}
               </button>
             ))}
           </div>
@@ -251,42 +318,86 @@ export default function GamesManagement() {
           <button
             type="button"
             onClick={openCreate}
-            className={`flex h-10 items-center gap-1.5 rounded-xl bg-primary-cyan px-3.5 font-mono text-xs font-bold uppercase tracking-wider text-app-bg shadow-md hover:bg-primary-cyan/90 cursor-pointer ${FOCUS}`}
+            className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-primary-cyan px-3.5 text-xs font-bold text-app-bg transition-all hover:brightness-110 ${FOCUS}`}
           >
-            <Plus size={15} weight="bold" /> Add Game
+            <Plus size={14} weight="bold" /> Add Game
           </button>
         </div>
       </div>
 
-      {/* Search & genre filters */}
+      {/* Search & filters */}
       {viewMode === "store" && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card-panel p-3.5 rounded-2xl border border-border-divider">
-          <div className="relative flex-1 max-w-sm">
-            <MagnifyingGlass size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sub" />
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1">
+            <MagnifyingGlass
+              size={16}
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sub"
+            />
             <input
-              type="text"
+              type="search"
               placeholder="Search games or genres..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className={`${INPUT_CLASS} pl-10 text-xs`}
+              className={`h-10 w-full rounded-xl border border-border-divider bg-card-panel pl-10 pr-9 text-base text-main placeholder:text-sub/60 transition-colors focus:border-primary-cyan focus:outline-none sm:text-xs ${FOCUS}`}
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+                className={`absolute right-2.5 top-1/2 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-md text-sub transition-colors hover:text-main ${FOCUS}`}
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            )}
           </div>
 
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-            {genres.map((genre) => (
-              <button
-                key={genre}
-                type="button"
-                onClick={() => setSelectedGenre(genre)}
-                className={`cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold capitalize transition-all shrink-0 ${
-                  selectedGenre === genre
-                    ? "bg-primary-cyan/15 text-primary-cyan font-bold border border-primary-cyan/30"
-                    : "text-sub hover:text-main bg-app-bg"
-                }`}
-              >
-                {genre}
-              </button>
-            ))}
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+            <Dropdown
+              align="left"
+              className="w-full sm:w-auto"
+              trigger={
+                <button
+                  type="button"
+                  className={`flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-colors sm:w-auto ${FOCUS} ${
+                    selectedScreen === "all"
+                      ? "border-border-divider bg-card-panel text-sub hover:text-main"
+                      : "border-primary-cyan/30 bg-primary-cyan/10 text-primary-cyan"
+                  }`}
+                >
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <Monitor size={14} aria-hidden="true" className="shrink-0" />
+                    <span className="truncate">{activeScreenLabel}</span>
+                  </span>
+                  <CaretDown size={12} aria-hidden="true" className="shrink-0" />
+                </button>
+              }
+              items={screenDropdownItems}
+            />
+
+            <Dropdown
+              align="right"
+              className="w-full sm:w-auto"
+              trigger={
+                <button
+                  type="button"
+                  className={`flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-colors sm:w-auto ${FOCUS} ${
+                    selectedGenre === "all"
+                      ? "border-border-divider bg-card-panel text-sub hover:text-main"
+                      : "border-primary-cyan/30 bg-primary-cyan/10 text-primary-cyan"
+                  }`}
+                >
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <Funnel size={14} aria-hidden="true" className="shrink-0" />
+                    <span className="truncate">
+                      {selectedGenre === "all" ? "All Genres" : selectedGenre}
+                    </span>
+                  </span>
+                  <CaretDown size={12} aria-hidden="true" className="shrink-0" />
+                </button>
+              }
+              items={genreDropdownItems}
+            />
           </div>
         </div>
       )}
@@ -367,8 +478,8 @@ export default function GamesManagement() {
                       )}
                     </div>
 
-                    {/* Hover actions */}
-                    <div className="absolute top-2.5 right-2.5 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col gap-1">
+                    {/* Action buttons (always visible on mobile, reveal on hover on desktop) */}
+                    <div className="absolute top-2.5 right-2.5 flex flex-col gap-1 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
                       <button
                         type="button"
                         title="Edit"
@@ -400,13 +511,17 @@ export default function GamesManagement() {
                   <div className="p-3 space-y-2 flex-1 flex flex-col">
                     <div>
                       <h3 className="text-xs font-bold text-main truncate">{game.title}</h3>
-                      <p className="text-[10px] text-sub flex items-center gap-1">
-                        {game.genre}
-                        <span className="text-sub/40">•</span>
-                        <Users size={10} />
-                        {game.minPlayers === game.maxPlayers
-                          ? `${game.maxPlayers || 1}P`
-                          : `${game.minPlayers}-${game.maxPlayers}P`}
+                      <p className="mt-0.5 text-[10px] text-sub flex items-center gap-1 truncate">
+                        <span className="truncate">
+                          {parseGenres(game.genre).slice(0, 2).join(" · ") || "General"}
+                        </span>
+                        <span className="text-sub/40 shrink-0">•</span>
+                        <Users size={10} className="shrink-0" />
+                        <span className="shrink-0">
+                          {game.minPlayers === game.maxPlayers
+                            ? `${game.maxPlayers || 1}P`
+                            : `${game.minPlayers}-${game.maxPlayers}P`}
+                        </span>
                       </p>
                     </div>
 

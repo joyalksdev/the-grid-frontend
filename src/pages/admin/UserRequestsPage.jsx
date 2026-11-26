@@ -20,6 +20,7 @@ import {
 import { userService } from "../../services/userService";
 import { socket } from "../../services/socket";
 import { notify } from "../../utils/toastController";
+import ConfirmModal from "../../components/ui/ConfirmModal";
 
 export default function UserRequestsPage() {
   // Form State
@@ -37,6 +38,7 @@ export default function UserRequestsPage() {
   const [loadingInvites, setLoadingInvites] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
 
   // 1. Fetch Pending Requests
   const fetchPendingRequests = useCallback(async () => {
@@ -147,9 +149,9 @@ export default function UserRequestsPage() {
   };
 
   // Reject / Delete User Request
-  const handleReject = async (userId, name) => {
-    if (!window.confirm(`Are you sure you want to reject and remove access request for ${name}?`)) return;
-    
+  const handleRejectConfirm = async () => {
+    if (!rejectTarget) return;
+    const { userId, name } = rejectTarget;
     setActionLoadingId(userId);
     try {
       await userService.deleteUser(userId);
@@ -160,6 +162,7 @@ export default function UserRequestsPage() {
       notify.error(errMessage);
     } finally {
       setActionLoadingId(null);
+      setRejectTarget(null);
     }
   };
 
@@ -178,16 +181,15 @@ export default function UserRequestsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 font-body text-main">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border-divider pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border-divider pb-5">
         <div>
-          <h1 className="text-2xl font-bold font-heading uppercase tracking-wide text-main flex items-center gap-2.5">
-            <ShieldPlus size={28} className="text-primary-cyan" />
-            User Access & Invite Management
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-main">
+            Invites & Access Requests
           </h1>
-          <p className="text-xs sm:text-sm text-sub">
-            Generate secure single-use onboarding registration links and manage pending approvals.
+          <p className="mt-0.5 text-xs text-sub">
+            Generate single-use onboarding links and approve pending staff accounts.
           </p>
         </div>
 
@@ -198,10 +200,10 @@ export default function UserRequestsPage() {
             fetchPendingRequests();
             fetchActiveInvites();
           }}
-          className="self-start sm:self-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-card-panel border border-border-divider text-main text-xs font-bold hover:bg-app-bg transition-colors cursor-pointer"
+          className="self-start sm:self-auto inline-flex h-9 items-center gap-1.5 px-3.5 rounded-lg bg-card-panel border border-border-divider text-main text-xs font-semibold hover:border-sub transition-colors cursor-pointer"
         >
-          <ArrowClockwise size={16} className={loadingPending || loadingInvites ? "animate-spin text-primary-cyan" : ""} />
-          <span>Sync Data</span>
+          <ArrowClockwise size={15} className={loadingPending || loadingInvites ? "animate-spin text-primary-cyan" : ""} />
+          <span>Refresh</span>
         </button>
       </div>
 
@@ -378,7 +380,7 @@ export default function UserRequestsPage() {
                         <button
                           type="button"
                           disabled={isProcessing}
-                          onClick={() => handleReject(reqId, req.name)}
+                          onClick={() => setRejectTarget({ userId: reqId, name: req.name })}
                           className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-occupied/10 border border-occupied/30 text-occupied text-xs font-bold hover:bg-occupied/20 transition-colors disabled:opacity-50 cursor-pointer"
                         >
                           {isProcessing ? <Spinner size={16} className="animate-spin" /> : <XCircle size={16} />}
@@ -451,6 +453,16 @@ export default function UserRequestsPage() {
           </div>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={Boolean(rejectTarget)}
+        onClose={() => setRejectTarget(null)}
+        onConfirm={handleRejectConfirm}
+        title="Reject Access Request"
+        message={`Reject and remove the access request from ${rejectTarget?.name || "this user"}?`}
+        confirmText="Reject Request"
+        danger
+      />
     </div>
   );
 }

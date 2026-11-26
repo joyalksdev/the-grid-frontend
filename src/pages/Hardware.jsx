@@ -142,26 +142,26 @@ export default function Hardware() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 pb-24 font-body text-main">
+    <div className="space-y-5 font-body text-main">
       {/* Header */}
-      <div className="space-y-5 border-b border-border-divider/70 pb-5">
+      <div className="space-y-5 border-b border-border-divider pb-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-main md:text-3xl">
-            Hardware Devices & Asset Tags
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-main">
+            Hardware & Assets
           </h1>
-          <p className="mt-1 text-xs text-sub sm:text-sm">
-            Manage lounge equipment, track station assignments, and print physical asset tags.
+          <p className="mt-0.5 text-xs text-sub">
+            Manage consoles, station peripherals, maintenance issues, and asset tags.
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setIsRegisterOpen(true)}
-          className={`inline-flex items-center justify-center gap-2 self-start rounded-xl bg-main px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-app-bg shadow-sm transition-colors hover:bg-main/90 cursor-pointer sm:self-auto ${FOCUS}`}
+          className={`inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 self-start rounded-lg bg-primary-cyan px-3.5 text-xs font-bold text-app-bg transition-all hover:brightness-110 sm:self-auto ${FOCUS}`}
         >
-          <Plus size={15} weight="bold" aria-hidden="true" />
-          Register
+          <Plus size={14} weight="bold" aria-hidden="true" />
+          Register Device
         </button>
       </div>
 
@@ -327,8 +327,8 @@ export default function Hardware() {
                         <h4 className="font-heading text-base font-bold text-main truncate">
                           {item.name}
                         </h4>
-                        <p className="mt-0.5 font-mono text-xs text-sub truncate">
-                          📍 {item.station}
+                        <p className="mt-0.5 truncate font-mono text-xs text-sub">
+                          {item.station}
                         </p>
                       </div>
 
