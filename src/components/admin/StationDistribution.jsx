@@ -1,16 +1,9 @@
 // src/components/admin/StationDistribution.jsx
-import React, { useMemo } from "react";
-import { 
-  PieChart, 
-  Pie, 
-  Cell, 
-  Tooltip, 
-  ResponsiveContainer 
-} from "recharts";
+import { useMemo, useState } from "react";
 import { formatINR } from "../../utils/format";
 
-const CHART_COLORS = [
-  "#06b6d4", // Primary Cyan
+const BAR_COLORS = [
+  "#00F6FF", // Cyan
   "#34d399", // Emerald
   "#38bdf8", // Sky
   "#818cf8", // Indigo
@@ -18,101 +11,127 @@ const CHART_COLORS = [
   "#fb7185", // Rose
 ];
 
-function CustomTooltip({ active, payload }) {
-  if (active && payload && payload.length) {
-    const data = payload[0].payload;
-    return (
-      <div className="rounded-xl border border-border-divider bg-card-panel p-3 shadow-2xl backdrop-blur-md">
-        <p className="font-mono text-[10px] uppercase tracking-wider text-sub mb-1">
-          {data.name}
-        </p>
-        <div className="space-y-0.5">
-          <p className="font-heading text-sm font-bold text-main">
-            {formatINR(data.value)}
-          </p>
-          <p className="font-mono text-[11px] text-primary-cyan">
-            {data.percentage}% of total revenue
-          </p>
-        </div>
-      </div>
-    );
-  }
-  return null;
-}
+export default function StationDistribution({ stationData = [], modeData = [] }) {
+  const [viewBy, setViewBy] = useState("station"); // "station" | "mode"
 
-export default function StationDistribution({ stationData }) {
+  const activeList = viewBy === "mode" && modeData.length > 0 ? modeData : stationData;
+
   const { total, formattedData } = useMemo(() => {
-    if (!Array.isArray(stationData) || stationData.length === 0) {
+    if (!Array.isArray(activeList) || activeList.length === 0) {
       return { total: 0, formattedData: [] };
     }
-    const sum = stationData.reduce((acc, curr) => acc + (curr.value || 0), 0);
-    const withPct = stationData.map((item) => ({
+    const sum = activeList.reduce((acc, curr) => acc + (Number(curr.value) || 0), 0);
+    const withPct = activeList.map((item) => ({
       name: item.name,
       value: Number(item.value) || 0,
-      percentage: sum > 0 ? ((Number(item.value) || 0) / sum * 100).toFixed(1) : 0,
+      sessions: Number(item.sessions) || 0,
+      totalMinutes: Number(item.totalMinutes) || 0,
+      hours: Math.round(((Number(item.totalMinutes) || 0) / 60) * 10) / 10,
+      percentage: sum > 0 ? Number((((Number(item.value) || 0) / sum) * 100).toFixed(1)) : 0,
     }));
-    return { total: sum, formattedData: withPct.filter(i => i.value > 0) };
-  }, [stationData]);
-
-  if (!formattedData || formattedData.length === 0 || total === 0) {
-    return (
-      <div className="flex h-48 items-center justify-center rounded-2xl border border-dashed border-border-divider/70 bg-app-bg/40 font-mono text-xs text-sub">
-        No station activity logged yet
-      </div>
-    );
-  }
+    return { total: sum, formattedData: withPct.filter((i) => i.value > 0) };
+  }, [activeList]);
 
   return (
     <div className="space-y-4">
-      {/* Donut Chart */}
-      <div className="h-52 w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={formattedData}
-              cx="50%"
-              cy="50%"
-              innerRadius={55}
-              outerRadius={75}
-              paddingAngle={4}
-              dataKey="value"
-              stroke="none"
-            >
-              {formattedData.map((entry, index) => (
-                <Cell 
-                  key={`cell-${entry.name}`} 
-                  fill={CHART_COLORS[index % CHART_COLORS.length]} 
-                />
-              ))}
-            </Pie>
-            <Tooltip content={<CustomTooltip />} />
-          </PieChart>
-        </ResponsiveContainer>
+      {/* iOS Segmented Pill Switcher */}
+      <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#070910] p-0.5">
+        <button
+          type="button"
+          onClick={() => setViewBy("station")}
+          className={`cursor-pointer rounded-md px-2.5 py-1 font-mono text-[10px] font-semibold transition-colors ${
+            viewBy === "station"
+              ? "bg-white/[0.09] text-main"
+              : "text-sub hover:text-main"
+          }`}
+        >
+          By Station
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewBy("mode")}
+          className={`cursor-pointer rounded-md px-2.5 py-1 font-mono text-[10px] font-semibold transition-colors ${
+            viewBy === "mode"
+              ? "bg-fuchsia-500/20 text-fuchsia-300"
+              : "text-sub hover:text-main"
+          }`}
+        >
+          By Game Mode
+        </button>
       </div>
 
-      {/* Breakdown Grid */}
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3">
-        {formattedData.map((item, idx) => {
-          const colorHex = CHART_COLORS[idx % CHART_COLORS.length];
-          return (
-            <div
-              key={item.name}
-              className="flex items-center gap-3 rounded-2xl border border-border-divider/60 bg-app-bg/50 p-3 transition-colors hover:border-border-divider"
-            >
-              <span 
-                className="size-3 shrink-0 rounded-full shadow-sm" 
-                style={{ backgroundColor: colorHex }}
-              />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-main">{item.name}</p>
-                <p className="font-mono text-[11px] text-sub">
-                  {formatINR(item.value)} · <span className="text-main font-bold">{item.percentage}%</span>
-                </p>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      {!formattedData || formattedData.length === 0 || total === 0 ? (
+        <div className="flex h-44 items-center justify-center rounded-xl border border-white/[0.06] bg-[#070910] font-mono text-xs text-sub">
+          No station activity logged yet
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {/* Vercel Multi-Segment Stacked Bar */}
+          <div className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-white/[0.05] p-0.5">
+            {formattedData.map((item, idx) => {
+              const isGta6 = /gta\s*(6|vi)/i.test(item.name);
+              const color = isGta6
+                ? "#e879f9"
+                : BAR_COLORS[idx % BAR_COLORS.length];
+              return (
+                <div
+                  key={`seg-${item.name}`}
+                  style={{
+                    width: `${Math.max(4, item.percentage)}%`,
+                    backgroundColor: color,
+                  }}
+                  className="h-full first:rounded-l-full last:rounded-r-full transition-all duration-500"
+                  title={`${item.name}: ${item.percentage}%`}
+                />
+              );
+            })}
+          </div>
+
+          {/* Hairline List Rows */}
+          <div className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.07] bg-[#070910]">
+            {formattedData.map((item, idx) => {
+              const isGta6 = /gta\s*(6|vi)/i.test(item.name);
+              const colorHex = isGta6
+                ? "#e879f9"
+                : BAR_COLORS[idx % BAR_COLORS.length];
+              return (
+                <div
+                  key={item.name}
+                  className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      className="size-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: colorHex }}
+                    />
+                    <div className="min-w-0">
+                      <p
+                        className={`truncate text-xs font-medium ${
+                          isGta6 ? "text-fuchsia-300 font-semibold" : "text-main"
+                        }`}
+                      >
+                        {item.name}
+                      </p>
+                      <p className="font-mono text-[10px] text-sub">
+                        {item.sessions} sessions · {item.hours}h
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-baseline gap-2.5 font-mono">
+                    <span className="text-xs font-bold tabular-nums text-main">
+                      {formatINR(item.value)}
+                    </span>
+                    <span className="w-10 text-right text-[10px] tabular-nums text-sub">
+                      {item.percentage}%
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

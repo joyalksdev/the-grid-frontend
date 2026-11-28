@@ -1,41 +1,44 @@
 // src/components/admin/TopPlayersLeaderboard.jsx
-import React from "react";
 import { formatINR } from "../../utils/format";
 
 export default function TopPlayersLeaderboard({ players }) {
   if (!players || players.length === 0) {
-    return <p className="py-6 text-center font-mono text-xs text-sub">No player activity recorded</p>;
+    return (
+      <div className="flex h-44 items-center justify-center rounded-xl border border-white/[0.06] bg-[#070910] font-mono text-xs text-sub">
+        No player activity recorded
+      </div>
+    );
   }
 
   return (
-    <div className="space-y-2.5">
+    <div className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.07] bg-[#070910]">
       {players.map((p, index) => (
         <div
           key={p.name}
-          className="flex items-center justify-between rounded-2xl border border-border-divider/60 bg-app-bg/40 p-3 transition-all hover:border-border-divider hover:bg-app-bg/80"
+          className="flex items-center justify-between px-3.5 py-2.5 transition-colors hover:bg-white/[0.02]"
         >
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <span
-              className={`grid size-7 place-items-center rounded-lg font-mono text-xs font-bold shadow-sm ${
+              className={`grid size-6 shrink-0 place-items-center rounded-md font-mono text-[11px] font-bold ${
                 index === 0
-                  ? "border border-amber-400/30 bg-amber-400/20 text-amber-400"
+                  ? "bg-amber-400/20 text-amber-300"
                   : index === 1
-                  ? "border border-slate-300/30 bg-slate-300/20 text-slate-300"
+                  ? "bg-slate-300/15 text-slate-200"
                   : index === 2
-                  ? "border border-amber-700/30 bg-amber-700/20 text-amber-600"
-                  : "border border-border-divider bg-app-bg text-sub"
+                  ? "bg-amber-700/20 text-amber-500"
+                  : "bg-white/[0.05] text-sub"
               }`}
             >
               {index + 1}
             </span>
-            <div>
-              <p className="text-xs font-bold text-main">{p.name}</p>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-medium text-main">{p.name}</p>
               <p className="font-mono text-[10px] text-sub">
-                {p.sessions} session{p.sessions > 1 ? "s" : ""} · {p.totalMins} mins played
+                {p.sessions} session{p.sessions > 1 ? "s" : ""} · {p.totalMins}m
               </p>
             </div>
           </div>
-          <div className="font-mono text-xs font-bold tabular-nums text-emerald-400">
+          <div className="shrink-0 font-mono text-xs font-bold tabular-nums text-emerald-400">
             {formatINR(p.spent)}
           </div>
         </div>

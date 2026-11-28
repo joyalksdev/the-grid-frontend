@@ -1,10 +1,8 @@
-// src/pages/settings/UserManagementPage.jsx
-import React, { useState, useEffect, useId } from "react";
+// src/pages/admin/UserManagementPage.jsx
+import { useState, useEffect, useId, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  UserGear,
   Plus,
-  ShieldCheck,
   Trash,
   PencilSimple,
   MagnifyingGlass,
@@ -12,9 +10,7 @@ import {
   Eye,
   EyeSlash,
   X,
-  Funnel,
-  CaretDown,
-  Check,
+  ArrowClockwise,
 } from "@phosphor-icons/react";
 import { userService } from "../../services/userService";
 import { notify } from "../../utils/toastController";
@@ -23,68 +19,148 @@ import Dropdown from "../../components/ui/Dropdown";
 import ConfirmModal from "../../components/ui/ConfirmModal";
 import Loader from "../../components/ui/Loader";
 import Tooltip from "../../components/ui/Tooltip";
+import StaffProfileModal from "../../components/ui/StaffProfileModal";
 
 const ROLE_FILTERS = [
-  { value: "all", label: "All Roles" },
+  { value: "all", label: "All Members" },
   { value: "admin", label: "Admins" },
   { value: "operator", label: "Operators" },
 ];
 
-const EMPTY_FORM = { name: "", username: "", email: "", password: "", role: "operator" };
-
-const listItemMotion = {
-  initial: { opacity: 0, y: 8 },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -6, transition: { duration: 0.12 } },
+const EMPTY_FORM = {
+  name: "",
+  username: "",
+  email: "",
+  password: "",
+  role: "operator",
 };
 
-function Avatar({ photoUrl, name }) {
+const FALLBACK_AVATAR_STYLES = [
+  "border-primary-cyan/30 bg-primary-cyan/12 text-primary-cyan",
+  "border-fuchsia-400/30 bg-fuchsia-500/12 text-fuchsia-300",
+  "border-emerald-400/30 bg-emerald-500/12 text-emerald-300",
+  "border-amber-400/30 bg-amber-500/12 text-amber-300",
+];
+
+function isAdminOrOwnerRole(role) {
+  const r = String(role || "").toLowerCase();
+  return r === "admin" || r === "owner";
+}
+
+function formatHandle(user) {
+  const raw = user?.username || user?.userId || user?.role || "member";
+  return `@${String(raw).replace(/^@/, "").toLowerCase()}`;
+}
+
+function formatRelativeActive(isoString) {
+  if (!isoString) {
+    return { label: "Never active", isOnlineNow: false, exact: "No activity recorded yet" };
+  }
+  const date = new Date(isoString);
+  const ms = date.getTime();
+  if (isNaN(ms)) {
+    return { label: "Never active", isOnlineNow: false, exact: "No activity recorded yet" };
+  }
+
+  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  const exact = date.toLocaleString("en-IN", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+
+  if (diffSec < 300) {
+    return { label: "Active now", isOnlineNow: true, exact };
+  }
+  if (diffSec < 3600) {
+    return { label: `${Math.floor(diffSec / 60)}m ago`, isOnlineNow: false, exact };
+  }
+  if (diffSec < 86400) {
+    return { label: `${Math.floor(diffSec / 3600)}h ago`, isOnlineNow: false, exact };
+  }
+  const days = Math.floor(diffSec / 86400);
+  if (days === 1) {
+    return { label: "Yesterday", isOnlineNow: false, exact };
+  }
+  if (days < 30) {
+    return { label: `${days}d ago`, isOnlineNow: false, exact };
+  }
+  return {
+    label: date.toLocaleDateString("en-IN", { month: "short", day: "numeric" }),
+    isOnlineNow: false,
+    exact,
+  };
+}
+
+function Avatar({ photoUrl, name, sizeClass = "size-10" }) {
+  const [imgErr, setImgErr] = useState(false);
+  const initial = (name?.trim()?.[0] || "?").toUpperCase();
+  const colorStyle =
+    FALLBACK_AVATAR_STYLES[
+      name ? name.charCodeAt(0) % FALLBACK_AVATAR_STYLES.length : 0
+    ];
+
   return (
-    <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full border border-border-divider bg-app-bg">
-      {photoUrl ? (
-        <img src={photoUrl} alt="" className="size-full object-cover" />
+    <span
+      className={`grid ${sizeClass} shrink-0 place-items-center overflow-hidden rounded-full border ${
+        photoUrl && !imgErr ? "border-white/[0.12] bg-[#070910]" : colorStyle
+      }`}
+    >
+      {photoUrl && !imgErr ? (
+        <img
+          src={photoUrl}
+          alt={name || "Team member"}
+          onError={() => setImgErr(true)}
+          className="size-full object-cover"
+        />
       ) : (
-        <span className="font-mono text-xs font-bold text-primary-cyan">
-          {(name?.trim()?.[0] || "?").toUpperCase()}
-        </span>
+        <span className="font-mono text-xs font-bold">{initial}</span>
       )}
     </span>
   );
 }
 
 function RoleBadge({ role }) {
-  const isAdminRole = role === "admin";
+  const isAdmin = isAdminOrOwnerRole(role);
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
-        isAdminRole
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold capitalize ${
+        isAdmin
           ? "border-primary-cyan/30 bg-primary-cyan/10 text-primary-cyan"
-          : "border-border-divider bg-app-bg text-sub"
+          : "border-white/[0.08] bg-white/[0.04] text-sub"
       }`}
     >
-      <ShieldCheck size={11} weight="fill" aria-hidden="true" />
-      {role}
+      {role || "operator"}
     </span>
   );
 }
 
 function StatusToggle({ checked, onChange, label }) {
   return (
-    <Tooltip content={checked ? "Tap to deactivate" : "Tap to activate"} position="top">
+    <Tooltip content={checked ? "Tap to revoke access" : "Tap to grant access"} position="top">
       <button
         type="button"
         role="switch"
         aria-checked={checked}
         aria-label={label}
-        onClick={onChange}
-        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-200 touch-manipulation ${FOCUS} ${
-          checked ? "border-primary-cyan bg-primary-cyan" : "border-border-divider bg-app-bg"
+        onClick={(e) => {
+          e.stopPropagation();
+          onChange();
+        }}
+        className={`relative inline-flex h-5.5 w-10 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-200 touch-manipulation ${FOCUS} ${
+          checked
+            ? "border-emerald-400/50 bg-emerald-400"
+            : "border-white/[0.12] bg-[#070910]"
         }`}
       >
         <motion.span
           aria-hidden="true"
-          className="inline-block size-4 rounded-full bg-main shadow"
-          animate={{ x: checked ? 24 : 4 }}
+          className={`inline-block size-3.5 rounded-full shadow ${
+            checked ? "bg-[#05070E]" : "bg-sub"
+          }`}
+          animate={{ x: checked ? 20 : 3 }}
           transition={{ type: "spring", stiffness: 500, damping: 32 }}
         />
       </button>
@@ -99,27 +175,22 @@ function UserFormSheet({ isOpen, onClose, editingUser, onSaved }) {
   const emailId = useId();
   const passwordId = useId();
 
-  const [formData, setFormData] = useState(EMPTY_FORM);
+  const [formData, setFormData] = useState(() =>
+    editingUser
+      ? {
+          name: editingUser.name || "",
+          username: editingUser.username || "",
+          email: editingUser.email || "",
+          password: "",
+          role: editingUser.role || "operator",
+        }
+      : EMPTY_FORM
+  );
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    setFormData(
-      editingUser
-        ? {
-            name: editingUser.name || "",
-            username: editingUser.username || "",
-            email: editingUser.email || "",
-            password: "",
-            role: editingUser.role || "operator",
-          }
-        : EMPTY_FORM
-    );
-    setShowPassword(false);
-  }, [isOpen, editingUser]);
-
-  const set = (key) => (e) => setFormData((f) => ({ ...f, [key]: e.target.value }));
+  const set = (key) => (e) =>
+    setFormData((f) => ({ ...f, [key]: e.target.value }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -131,10 +202,10 @@ function UserFormSheet({ isOpen, onClose, editingUser, onSaved }) {
 
       if (editingUser) {
         await userService.updateUser(editingUser._id, payload);
-        notify.success(`Updated ${payload.name} successfully`);
+        notify.success(`Updated ${payload.name}`);
       } else {
         await userService.createUser(payload);
-        notify.success(`Created staff account for ${payload.name}`);
+        notify.success(`Created account for ${payload.name}`);
       }
       onSaved();
     } catch (err) {
@@ -148,17 +219,29 @@ function UserFormSheet({ isOpen, onClose, editingUser, onSaved }) {
     <Sheet
       isOpen={isOpen}
       onClose={onClose}
-      title={editingUser ? "Edit Staff Account" : "New Staff Account"}
+      title={editingUser ? "Edit Member" : "Add Team Member"}
       footer={
-        <button type="submit" form="user-form" disabled={submitting} className={PRIMARY_BTN}>
-          {submitting ? "Saving…" : editingUser ? "Save Changes" : "Create Account"}
+        <button
+          type="submit"
+          form="user-form"
+          disabled={submitting}
+          className={PRIMARY_BTN}
+        >
+          {submitting
+            ? "Saving…"
+            : editingUser
+            ? "Save Changes"
+            : "Create Member"}
         </button>
       }
     >
       <form id="user-form" onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor={nameId} className="mb-1.5 block text-sm font-medium text-main">
-            Full Name
+          <label
+            htmlFor={nameId}
+            className="mb-1.5 block text-xs font-medium text-main"
+          >
+            Display Name
           </label>
           <input
             id={nameId}
@@ -167,15 +250,18 @@ function UserFormSheet({ isOpen, onClose, editingUser, onSaved }) {
             autoComplete="name"
             value={formData.name}
             onChange={set("name")}
-            placeholder="e.g., John Doe"
+            placeholder="e.g., Joyal"
             className={INPUT_CLASS}
           />
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label htmlFor={usernameId} className="mb-1.5 block text-sm font-medium text-main">
-              Username
+            <label
+              htmlFor={usernameId}
+              className="mb-1.5 block text-xs font-medium text-main"
+            >
+              Handle (@username)
             </label>
             <input
               id={usernameId}
@@ -186,16 +272,24 @@ function UserFormSheet({ isOpen, onClose, editingUser, onSaved }) {
               autoCapitalize="none"
               value={formData.username}
               onChange={set("username")}
-              placeholder="johndoe"
-              className={`${INPUT_CLASS} disabled:cursor-not-allowed disabled:opacity-50`}
+              placeholder="dev"
+              className={`${INPUT_CLASS} font-mono disabled:cursor-not-allowed disabled:opacity-50`}
             />
           </div>
 
           <div>
-            <label htmlFor={roleId} className="mb-1.5 block text-sm font-medium text-main">
-              Role
+            <label
+              htmlFor={roleId}
+              className="mb-1.5 block text-xs font-medium text-main"
+            >
+              Workspace Role
             </label>
-            <select id={roleId} value={formData.role} onChange={set("role")} className={`${INPUT_CLASS} cursor-pointer`}>
+            <select
+              id={roleId}
+              value={formData.role}
+              onChange={set("role")}
+              className={`${INPUT_CLASS} cursor-pointer`}
+            >
               <option value="operator">Operator</option>
               <option value="admin">Admin</option>
             </select>
@@ -203,8 +297,11 @@ function UserFormSheet({ isOpen, onClose, editingUser, onSaved }) {
         </div>
 
         <div>
-          <label htmlFor={emailId} className="mb-1.5 block text-sm font-medium text-main">
-            Email Address <span className="font-normal text-sub">(optional)</span>
+          <label
+            htmlFor={emailId}
+            className="mb-1.5 block text-xs font-medium text-main"
+          >
+            Email <span className="font-normal text-sub">(optional)</span>
           </label>
           <input
             id={emailId}
@@ -212,16 +309,22 @@ function UserFormSheet({ isOpen, onClose, editingUser, onSaved }) {
             autoComplete="email"
             value={formData.email}
             onChange={set("email")}
-            placeholder="john@thegrid.lounge"
+            placeholder="member@thegridgaming.fun"
             className={INPUT_CLASS}
           />
         </div>
 
         <div>
-          <label htmlFor={passwordId} className="mb-1.5 block text-sm font-medium text-main">
+          <label
+            htmlFor={passwordId}
+            className="mb-1.5 block text-xs font-medium text-main"
+          >
             {editingUser ? (
               <>
-                New Password <span className="font-normal text-sub">(leave blank to keep current)</span>
+                New Password{" "}
+                <span className="font-normal text-sub">
+                  (leave blank to keep current)
+                </span>
               </>
             ) : (
               "Password"
@@ -242,9 +345,13 @@ function UserFormSheet({ isOpen, onClose, editingUser, onSaved }) {
               type="button"
               onClick={() => setShowPassword((v) => !v)}
               aria-label={showPassword ? "Hide password" : "Show password"}
-              className={`absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-md text-sub transition-colors duration-150 hover:text-main motion-reduce:transition-none touch-manipulation ${FOCUS}`}
+              className={`absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-md text-sub transition-colors hover:text-main touch-manipulation ${FOCUS}`}
             >
-              {showPassword ? <EyeSlash size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+              {showPassword ? (
+                <EyeSlash size={16} aria-hidden="true" />
+              ) : (
+                <Eye size={16} aria-hidden="true" />
+              )}
             </button>
           </div>
         </div>
@@ -258,25 +365,49 @@ export default function UserManagementPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [selectedProfile, setSelectedProfile] = useState(null);
 
-  const fetchUsers = async () => {
+  const fetchUsers = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
+      else setRefreshing(true);
       const data = await userService.getUsers();
-      setUsers(data);
+      setUsers(Array.isArray(data) ? data : []);
     } catch (err) {
-      notify.error(err.response?.data?.message || "Failed to load user accounts");
+      notify.error(
+        err.response?.data?.message || "Failed to load team accounts"
+      );
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
+      setRefreshing(false);
     }
   };
 
   useEffect(() => {
-    fetchUsers();
+    let active = true;
+    userService
+      .getUsers()
+      .then((data) => {
+        if (active) setUsers(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => {
+        if (active) {
+          notify.error(
+            err.response?.data?.message || "Failed to load team accounts"
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const openCreate = () => {
@@ -290,16 +421,17 @@ export default function UserManagementPage() {
   const handleSaved = () => {
     setFormOpen(false);
     setEditingUser(null);
-    fetchUsers();
+    fetchUsers(true);
   };
 
   const handleToggleStatus = async (user) => {
+    if (isAdminOrOwnerRole(user.role)) return;
     try {
       await userService.toggleUserStatus(user._id);
-      notify.success(`Status updated for ${user.name}`);
-      fetchUsers();
+      notify.success(`Access updated for ${formatHandle(user)}`);
+      fetchUsers(true);
     } catch (err) {
-      notify.error(err.response?.data?.message || "Failed to toggle status");
+      notify.error(err.response?.data?.message || "Failed to toggle access");
     }
   };
 
@@ -307,260 +439,397 @@ export default function UserManagementPage() {
     if (!deleteTarget) return;
     try {
       await userService.deleteUser(deleteTarget._id);
-      notify.success(`Account for ${deleteTarget.name} removed`);
-      fetchUsers();
+      notify.success(`Removed ${formatHandle(deleteTarget)}`);
+      fetchUsers(true);
     } catch (err) {
-      notify.error(err.response?.data?.message || "Failed to delete user");
+      notify.error(err.response?.data?.message || "Failed to delete member");
     } finally {
       setDeleteTarget(null);
     }
   };
 
-  const filteredUsers = users.filter((u) => {
-    const q = searchQuery.toLowerCase();
-    const matchesSearch =
-      u.name?.toLowerCase().includes(q) ||
-      u.username?.toLowerCase().includes(q) ||
-      u.email?.toLowerCase().includes(q);
-    const matchesRole = roleFilter === "all" || u.role === roleFilter;
-    return matchesSearch && matchesRole;
-  });
+  const { adminCount, operatorCount, activeOperatorCount } = useMemo(() => {
+    const admins = users.filter((u) => isAdminOrOwnerRole(u.role));
+    const operators = users.filter((u) => !isAdminOrOwnerRole(u.role));
+    const activeOps = operators.filter((u) => u.isActive !== false);
+    return {
+      adminCount: admins.length,
+      operatorCount: operators.length,
+      activeOperatorCount: activeOps.length,
+    };
+  }, [users]);
 
-  const activeRoleLabel = ROLE_FILTERS.find((r) => r.value === roleFilter)?.label;
-  const roleFilterItems = ROLE_FILTERS.map((r) => ({
-    label: r.label,
-    icon: roleFilter === r.value ? <Check size={14} weight="bold" /> : null,
-    onClick: () => setRoleFilter(r.value),
-  }));
+  const filteredUsers = useMemo(() => {
+    return users.filter((u) => {
+      const q = searchQuery.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        u.name?.toLowerCase().includes(q) ||
+        u.username?.toLowerCase().includes(q) ||
+        u.email?.toLowerCase().includes(q);
+
+      const isElevated = isAdminOrOwnerRole(u.role);
+      const matchesRole =
+        roleFilter === "all" ||
+        (roleFilter === "admin" && isElevated) ||
+        (roleFilter === "operator" && !isElevated);
+
+      return matchesSearch && matchesRole;
+    });
+  }, [users, searchQuery, roleFilter]);
 
   const rowActions = (user) => [
-    { label: "Edit Account", icon: <PencilSimple size={15} />, onClick: () => openEdit(user) },
+    {
+      label: "View Profile",
+      onClick: () => setSelectedProfile(user),
+    },
+    {
+      label: "Edit Member",
+      icon: <PencilSimple size={14} />,
+      onClick: () => openEdit(user),
+    },
     { type: "divider" },
-    { label: "Delete Account", icon: <Trash size={15} />, danger: true, onClick: () => setDeleteTarget(user) },
+    {
+      label: "Remove Member",
+      icon: <Trash size={14} />,
+      danger: true,
+      onClick: () => setDeleteTarget(user),
+    },
   ];
 
   return (
-    <div className="space-y-5 font-body text-main">
-      {/* Header */}
-      <div className="flex flex-col gap-4 border-b border-border-divider pb-5 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-5 font-body text-main sm:space-y-6">
+      {/* Vercel / iOS Top Bar */}
+      <div className="flex flex-col gap-3.5 border-b border-white/[0.07] pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="font-heading text-2xl font-bold tracking-tight text-main">
-              Team Accounts
+          <div className="flex items-center gap-2.5">
+            <h1 className="font-heading text-xl font-bold tracking-tight text-main sm:text-2xl">
+              Team Members
             </h1>
-            <span className="rounded-md border border-border-divider bg-card-panel px-2 py-0.5 font-mono text-[10px] font-semibold text-sub">
+            <span className="rounded-full border border-white/[0.08] bg-[#0b0e17] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-sub">
               {users.length}
             </span>
           </div>
           <p className="mt-0.5 text-xs text-sub">
-            Manage operator accounts, roles, and access status.
+            Workspace directory, `@username` handles, and operator activity telemetry.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreate}
-          className={`flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-primary-cyan px-3.5 text-xs font-bold text-app-bg transition-all hover:brightness-110 ${FOCUS}`}
-        >
-          <Plus size={14} weight="bold" aria-hidden="true" />
-          Add Account
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => fetchUsers(true)}
+            title="Refresh team directory"
+            aria-label="Refresh team directory"
+            className={`grid size-8.5 cursor-pointer place-items-center rounded-xl border border-white/[0.08] bg-[#0b0e17] text-sub transition-all hover:border-white/[0.16] hover:text-main active:scale-95 ${FOCUS}`}
+          >
+            <ArrowClockwise
+              size={15}
+              className={refreshing ? "animate-spin text-primary-cyan" : ""}
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={openCreate}
+            className={`flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3.5 font-mono text-xs font-bold text-[#05070E] transition-all hover:bg-white/90 active:scale-[0.98] ${FOCUS}`}
+          >
+            <Plus size={14} weight="bold" aria-hidden="true" />
+            <span>Add Member</span>
+          </button>
+        </div>
       </div>
 
-      {/* Search + role filter */}
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, delay: 0.05, ease: "easeOut" }}
-        className="flex items-center gap-2.5"
+      {/* Vercel 1px Hairline Summary Ledger */}
+      <section
+        aria-label="Team summary"
+        className="grid grid-cols-3 divide-x divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b0e17] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]"
       >
+        <div className="p-3.5 sm:p-4">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-sub">
+            Total Directory
+          </span>
+          <p className="mt-1 font-mono text-xl font-bold tabular-nums text-main sm:text-2xl">
+            {users.length}
+          </p>
+        </div>
+
+        <div className="p-3.5 sm:p-4">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-sub">
+            Admins &amp; Owners
+          </span>
+          <p className="mt-1 font-mono text-xl font-bold tabular-nums text-primary-cyan sm:text-2xl">
+            {adminCount}
+          </p>
+        </div>
+
+        <div className="p-3.5 sm:p-4">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-sub">
+            Floor Operators
+          </span>
+          <p className="mt-1 font-mono text-xl font-bold tabular-nums text-emerald-400 sm:text-2xl">
+            {activeOperatorCount}
+            <span className="ml-1 text-xs font-normal text-sub">
+              / {operatorCount}
+            </span>
+          </p>
+        </div>
+      </section>
+
+      {/* Search + iOS Segmented Role Switcher */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1">
           <MagnifyingGlass
-            size={17}
+            size={15}
             aria-hidden="true"
             className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sub"
           />
           <input
             type="search"
-            placeholder="Search by name, username, or email…"
+            placeholder="Search by name, @username, or email…"
             autoComplete="off"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className={`h-11 w-full rounded-xl border border-border-divider bg-card-panel pl-10 pr-9 text-base text-main placeholder:text-sub/60 transition-colors duration-150 motion-reduce:transition-none focus:outline-none focus:border-primary-cyan sm:text-sm ${FOCUS}`}
+            className={`h-9.5 w-full rounded-xl border border-white/[0.08] bg-[#0b0e17] pl-9.5 pr-9 text-xs text-main placeholder:text-sub/60 transition-colors focus:border-white/[0.2] focus:outline-none ${FOCUS}`}
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
               aria-label="Clear search"
-              className={`absolute right-2.5 top-1/2 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-md text-sub transition-colors duration-150 hover:text-main motion-reduce:transition-none touch-manipulation ${FOCUS}`}
+              className="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-md text-sub hover:text-main"
             >
-              <X size={15} aria-hidden="true" />
+              <X size={13} aria-hidden="true" />
             </button>
           )}
         </div>
 
-        <Dropdown
-          align="right"
-          trigger={
-            <button
-              type="button"
-              className={`flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors duration-150 motion-reduce:transition-none touch-manipulation ${FOCUS} ${
-                roleFilter === "all"
-                  ? "border-border-divider bg-card-panel text-sub hover:text-main"
-                  : "border-primary-cyan/30 bg-primary-cyan/10 text-primary-cyan"
-              }`}
-            >
-              <Funnel size={14} aria-hidden="true" />
-              <span className="hidden sm:inline">{activeRoleLabel}</span>
-              <CaretDown size={12} aria-hidden="true" />
-            </button>
-          }
-          items={roleFilterItems}
-        />
-      </motion.div>
-
-      {/* Content */}
-      {loading ? (
-        <Loader variant="skeleton-table" lines={4} />
-      ) : filteredUsers.length === 0 ? (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="flex flex-col items-center justify-center space-y-3 rounded-xl border border-dashed border-border-divider bg-card-panel/40 p-8 text-center md:p-14"
+        {/* iOS Segmented Role Filter */}
+        <div
+          role="tablist"
+          aria-label="Filter by role"
+          className="inline-flex items-center gap-0.5 self-start rounded-xl border border-white/[0.08] bg-[#090c14] p-1 sm:self-auto"
         >
-          <div className="grid size-12 place-items-center rounded-xl border border-border-divider bg-app-bg text-sub">
-            <UserGear size={22} aria-hidden="true" />
-          </div>
-          <h3 className="font-heading text-base font-bold text-main">No accounts found</h3>
+          {ROLE_FILTERS.map((r) => {
+            const active = roleFilter === r.value;
+            return (
+              <button
+                key={r.value}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setRoleFilter(r.value)}
+                className={`relative cursor-pointer rounded-lg px-3 py-1 font-mono text-[11px] font-semibold transition-colors ${
+                  active ? "text-main" : "text-sub hover:text-main"
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="teamRoleFilterPill"
+                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                    className="absolute inset-0 rounded-lg border border-white/[0.1] bg-white/[0.08] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)]"
+                  />
+                )}
+                <span className="relative z-10">{r.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Directory List / Table */}
+      {loading ? (
+        <Loader variant="skeleton-table" lines={5} text="Loading team members..." />
+      ) : filteredUsers.length === 0 ? (
+        <div className="flex flex-col items-center justify-center space-y-2 rounded-2xl border border-dashed border-white/[0.08] bg-[#0b0e17] p-12 text-center">
+          <p className="text-sm font-semibold text-main">No team members found</p>
           <p className="max-w-xs text-xs text-sub">
             {searchQuery || roleFilter !== "all"
-              ? "No staff accounts match this search or role."
-              : "Add your first staff account to get started."}
+              ? "No members match your current filter."
+              : "Add your first team member to get started."}
           </p>
-        </motion.div>
+        </div>
       ) : (
-        <>
-          {/* Mobile list */}
-          <div className="grid grid-cols-1 gap-3 md:hidden">
-            <AnimatePresence initial={false} mode="popLayout">
-              {filteredUsers.map((user, i) => (
-                <motion.div
-                  key={user._id}
-                  layout
-                  {...listItemMotion}
-                  transition={{ duration: 0.18, delay: i * 0.02, ease: "easeOut" }}
-                  className="space-y-3 rounded-xl border border-border-divider bg-card-panel p-4"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <Avatar photoUrl={user.photoUrl} name={user.name} />
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-main">{user.name}</p>
-                        <p className="truncate font-mono text-xs text-primary-cyan">@{user.username}</p>
-                      </div>
-                    </div>
-
-                    <Dropdown
-                      align="right"
-                      trigger={
-                        <button
-                          type="button"
-                          aria-label="Account options"
-                          className={`grid size-8 cursor-pointer place-items-center rounded-lg text-sub transition-colors duration-150 hover:bg-app-bg hover:text-main motion-reduce:transition-none touch-manipulation ${FOCUS}`}
-                        >
-                          <DotsThreeVertical size={18} weight="bold" aria-hidden="true" />
-                        </button>
-                      }
-                      items={rowActions(user)}
-                    />
-                  </div>
-
-                  {user.email && <p className="truncate text-xs text-sub">{user.email}</p>}
-
-                  <div className="flex items-center justify-between rounded-lg border border-border-divider/60 bg-app-bg/60 px-3 py-2">
-                    <RoleBadge role={user.role} />
-                    <div className="flex items-center gap-2.5">
-                      <span className="text-xs text-sub">{user.isActive ? "Active" : "Inactive"}</span>
-                      <StatusToggle
-                        checked={user.isActive}
-                        onChange={() => handleToggleStatus(user)}
-                        label={`${user.name} account active`}
-                      />
-                    </div>
-                  </div>
-                </motion.div>
-              ))}
-            </AnimatePresence>
+        <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b0e17] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]">
+          {/* Desktop Column Header */}
+          <div className="hidden grid-cols-12 items-center border-b border-white/[0.06] bg-[#070910] px-5 py-2.5 font-mono text-[10px] uppercase tracking-wider text-sub md:grid">
+            <div className="col-span-5">Profile &amp; Handle</div>
+            <div className="col-span-2">Role</div>
+            <div className="col-span-3">Last Active</div>
+            <div className="col-span-2 text-right">Access / Actions</div>
           </div>
 
-          {/* Desktop table */}
-          <div className="hidden overflow-hidden rounded-xl border border-border-divider bg-card-panel md:block">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-border-divider bg-app-bg/70 font-mono text-[11px] uppercase tracking-wider text-sub">
-                <tr>
-                  <th className="px-5 py-3 font-medium">User</th>
-                  <th className="px-5 py-3 font-medium">Username</th>
-                  <th className="px-5 py-3 font-medium">Role</th>
-                  <th className="px-5 py-3 font-medium">Status</th>
-                  <th className="px-5 py-3 text-right font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-divider">
-                <AnimatePresence initial={false} mode="popLayout">
-                  {filteredUsers.map((user, i) => (
-                    <motion.tr
-                      key={user._id}
-                      layout
-                      {...listItemMotion}
-                      transition={{ duration: 0.16, delay: i * 0.015, ease: "easeOut" }}
-                      className="transition-colors duration-150 hover:bg-app-bg/40 motion-reduce:transition-none"
-                    >
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <Avatar photoUrl={user.photoUrl} name={user.name} />
-                          <div className="min-w-0">
-                            <p className="truncate font-semibold text-main">{user.name}</p>
-                            {user.email && <p className="truncate text-xs text-sub">{user.email}</p>}
-                          </div>
+          <div className="divide-y divide-white/[0.06]">
+            <AnimatePresence initial={false}>
+              {filteredUsers.map((member) => {
+                const isElevated = isAdminOrOwnerRole(member.role);
+                const handle = formatHandle(member);
+                const activity = !isElevated
+                  ? formatRelativeActive(member.lastActiveAt)
+                  : null;
+
+                return (
+                  <motion.div
+                    key={member._id}
+                    layout
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.14 }}
+                    onClick={() => setSelectedProfile(member)}
+                    className="group cursor-pointer px-4 py-3.5 transition-colors hover:bg-white/[0.02] sm:px-5"
+                  >
+                    {/* Desktop & Mobile Unified Row */}
+                    <div className="flex items-center justify-between gap-3 md:grid md:grid-cols-12">
+                      {/* Col 1: Avatar + @handle + Name/Email */}
+                      <div className="flex min-w-0 items-center gap-3 md:col-span-5">
+                        <div className="relative shrink-0">
+                          <Avatar
+                            photoUrl={member.photoUrl}
+                            name={member.name || member.username}
+                          />
+                          {/* Online indicator dot ONLY for non-admin/non-owner operators */}
+                          {!isElevated && activity?.isOnlineNow && (
+                            <span
+                              title="Active now"
+                              className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-[#0b0e17] bg-emerald-400"
+                            />
+                          )}
                         </div>
-                      </td>
-                      <td className="px-5 py-3.5 font-mono text-xs text-primary-cyan">@{user.username}</td>
-                      <td className="px-5 py-3.5">
-                        <RoleBadge role={user.role} />
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <StatusToggle
-                          checked={user.isActive}
-                          onChange={() => handleToggleStatus(user)}
-                          label={`${user.name} account active`}
-                        />
-                      </td>
-                      <td className="px-5 py-3.5 text-right">
+
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate font-mono text-xs font-bold text-main">
+                              {handle}
+                            </span>
+                            <span className="truncate text-xs text-sub">
+                              · {member.name}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 truncate font-mono text-[11px] text-sub/80">
+                            {member.email || "No email linked"}
+                            {!isElevated && member.sessionsLogged > 0 && (
+                              <span className="ml-2 text-sub">
+                                · {member.sessionsLogged} sessions logged
+                              </span>
+                            )}
+                          </p>
+
+                          {/* Mobile-Only Operator Last Active Subline (Hidden for Admins/Owners) */}
+                          {!isElevated && activity && (
+                            <div className="mt-1 flex items-center gap-1.5 font-mono text-[10px] md:hidden">
+                              <span
+                                className={`size-1.5 rounded-full ${
+                                  activity.isOnlineNow
+                                    ? "bg-emerald-400 animate-pulse"
+                                    : "bg-white/25"
+                                }`}
+                              />
+                              <span
+                                className={
+                                  activity.isOnlineNow
+                                    ? "font-semibold text-emerald-400"
+                                    : "text-sub"
+                                }
+                              >
+                                {activity.label}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Col 2: Role Pill */}
+                      <div className="hidden md:col-span-2 md:block">
+                        <RoleBadge role={member.role} />
+                      </div>
+
+                      {/* Col 3: Last Active (Strictly hidden for Admins & Owners) */}
+                      <div className="hidden md:col-span-3 md:block">
+                        {!isElevated && activity ? (
+                          <div title={activity.exact}>
+                            <div className="flex items-center gap-1.5 font-mono text-xs">
+                              <span
+                                className={`size-1.5 rounded-full ${
+                                  activity.isOnlineNow
+                                    ? "bg-emerald-400 animate-pulse"
+                                    : "bg-white/25"
+                                }`}
+                              />
+                              <span
+                                className={
+                                  activity.isOnlineNow
+                                    ? "font-semibold text-emerald-400"
+                                    : "text-main"
+                                }
+                              >
+                                {activity.label}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 font-mono text-[10px] text-sub">
+                              {activity.exact}
+                            </p>
+                          </div>
+                        ) : (
+                          <span className="font-mono text-[11px] text-sub/40">
+                            —
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Col 4: Access Toggle (Operators only) + Actions Dropdown */}
+                      <div
+                        className="flex shrink-0 items-center justify-end gap-2.5 md:col-span-2"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="md:hidden">
+                          <RoleBadge role={member.role} />
+                        </div>
+
+                        {/* Only show StatusToggle for Operators / Staff — NEVER for Admins / Owners */}
+                        {!isElevated && (
+                          <StatusToggle
+                            checked={member.isActive !== false}
+                            onChange={() => handleToggleStatus(member)}
+                            label={`Toggle access for ${handle}`}
+                          />
+                        )}
+
                         <Dropdown
                           align="right"
                           trigger={
                             <button
                               type="button"
-                              aria-label="Account options"
-                              className={`grid size-8 cursor-pointer place-items-center rounded-lg text-sub transition-colors duration-150 hover:bg-app-bg hover:text-main motion-reduce:transition-none ${FOCUS}`}
+                              aria-label="Member options"
+                              className={`grid size-8 cursor-pointer place-items-center rounded-lg border border-transparent text-sub transition-colors hover:border-white/[0.08] hover:bg-[#070910] hover:text-main touch-manipulation ${FOCUS}`}
                             >
-                              <DotsThreeVertical size={18} weight="bold" aria-hidden="true" />
+                              <DotsThreeVertical
+                                size={16}
+                                weight="bold"
+                                aria-hidden="true"
+                              />
                             </button>
                           }
-                          items={rowActions(user)}
+                          items={rowActions(member)}
                         />
-                      </td>
-                    </motion.tr>
-                  ))}
-                </AnimatePresence>
-              </tbody>
-            </table>
+                      </div>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
           </div>
-        </>
+        </div>
       )}
 
+      <StaffProfileModal
+        isOpen={Boolean(selectedProfile)}
+        onClose={() => setSelectedProfile(null)}
+        staff={selectedProfile}
+      />
+
       <UserFormSheet
+        key={editingUser?._id || (formOpen ? "new-member" : "closed")}
         isOpen={formOpen}
         onClose={() => {
           setFormOpen(false);
@@ -574,9 +843,11 @@ export default function UserManagementPage() {
         isOpen={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDeleteConfirm}
-        title="Delete Staff Account"
-        message={`Delete ${deleteTarget?.name || "this user"}'s account? This action cannot be undone.`}
-        confirmText="Delete"
+        title="Remove Team Member"
+        message={`Remove ${
+          deleteTarget ? formatHandle(deleteTarget) : "this member"
+        } from your workspace? This action cannot be undone.`}
+        confirmText="Remove"
         danger
       />
     </div>

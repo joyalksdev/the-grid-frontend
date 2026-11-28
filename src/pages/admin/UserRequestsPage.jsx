@@ -1,102 +1,114 @@
 // src/pages/admin/UserRequestsPage.jsx
-import React, { useState, useEffect, useCallback } from "react";
-import { 
-  Link, 
-  Copy, 
-  Check, 
-  UserPlus, 
-  Clock, 
-  Trash, 
-  ShieldCheck, 
-  CheckCircle, 
-  XCircle, 
-  ArrowClockwise, 
-  Spinner, 
-  User, 
-  EnvelopeSimple,
-  Phone,
-  ShieldPlus
+import { useState, useEffect, useCallback } from "react";
+import {
+  Copy,
+  Check,
+  Trash,
+  CheckCircle,
+  XCircle,
+  ArrowClockwise,
 } from "@phosphor-icons/react";
 import { userService } from "../../services/userService";
 import { socket } from "../../services/socket";
 import { notify } from "../../utils/toastController";
 import ConfirmModal from "../../components/ui/ConfirmModal";
+import Loader from "../../components/ui/Loader";
 
 export default function UserRequestsPage() {
-  // Form State
   const [selectedRole, setSelectedRole] = useState("staff");
   const [expiryHours, setExpiryHours] = useState("24");
   const [generatedLink, setGeneratedLink] = useState("");
   const [copied, setCopied] = useState(false);
 
-  // Data State
   const [pendingRequests, setPendingRequests] = useState([]);
   const [activeInvites, setActiveInvites] = useState([]);
 
-  // Async Loading States
   const [loadingPending, setLoadingPending] = useState(true);
   const [loadingInvites, setLoadingInvites] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
 
-  // 1. Fetch Pending Requests
-  const fetchPendingRequests = useCallback(async () => {
-    setLoadingPending(true);
+  const fetchPendingRequests = useCallback(async (silent = false) => {
+    if (!silent) setLoadingPending(true);
     try {
       const response = await userService.getUsers({ status: "inactive" });
       const data = response?.users || response?.data || response || [];
-      const filtered = Array.isArray(data) ? data.filter((u) => u.status === "inactive" || !u.isActive) : [];
+      const filtered = Array.isArray(data)
+        ? data.filter((u) => u.status === "inactive" || !u.isActive)
+        : [];
       setPendingRequests(filtered);
-    } catch (error) {
-      notify.error("Failed to load pending access requests");
-      console.error("Error fetching pending requests:", error);
+    } catch {
+      if (!silent) notify.error("Failed to load pending access requests");
     } finally {
-      setLoadingPending(false);
+      if (!silent) setLoadingPending(false);
     }
   }, []);
 
-  // 2. Fetch Active Invite Tokens
-  const fetchActiveInvites = useCallback(async () => {
-    setLoadingInvites(true);
+  const fetchActiveInvites = useCallback(async (silent = false) => {
+    if (!silent) setLoadingInvites(true);
     try {
       const response = await userService.getInvites();
       const data = Array.isArray(response) ? response : response?.data || [];
       setActiveInvites(data);
-    } catch (error) {
-      console.error("Error fetching active invites:", error);
+    } catch {
+      // silent
     } finally {
-      setLoadingInvites(false);
+      if (!silent) setLoadingInvites(false);
     }
   }, []);
 
-  // Initial Load & Socket Listener
   useEffect(() => {
-    fetchPendingRequests();
-    fetchActiveInvites();
+    let active = true;
+    Promise.all([
+      userService.getUsers({ status: "inactive" }).catch(() => []),
+      userService.getInvites().catch(() => []),
+    ]).then(([usersRes, invitesRes]) => {
+      if (!active) return;
+      const uData = usersRes?.users || usersRes?.data || usersRes || [];
+      setPendingRequests(
+        Array.isArray(uData)
+          ? uData.filter((u) => u.status === "inactive" || !u.isActive)
+          : []
+      );
+      const iData = Array.isArray(invitesRes)
+        ? invitesRes
+        : invitesRes?.data || [];
+      setActiveInvites(iData);
+      setLoadingPending(false);
+      setLoadingInvites(false);
+    });
 
     if (socket) {
       const handleUserOnboarded = (data) => {
-        notify.success(`New request: ${data?.name || "A new user"} completed onboarding!`);
-        fetchPendingRequests();
-        fetchActiveInvites();
+        notify.success(
+          `New request: ${data?.name || "A new user"} completed onboarding`
+        );
+        fetchPendingRequests(true);
+        fetchActiveInvites(true);
       };
 
       socket.on("user:onboarded", handleUserOnboarded);
-
       return () => {
+        active = false;
         socket.off("user:onboarded", handleUserOnboarded);
       };
     }
+
+    return () => {
+      active = false;
+    };
   }, [fetchPendingRequests, fetchActiveInvites]);
 
-  // Handle Invite Link Generation
   const handleGenerateLink = async (e) => {
     e.preventDefault();
     setGenerating(true);
 
     try {
-      const payload = { role: selectedRole, expiresInHours: Number(expiryHours) };
+      const payload = {
+        role: selectedRole,
+        expiresInHours: Number(expiryHours),
+      };
       const res = await userService.inviteUser(payload);
 
       const inviteUrl = res?.inviteUrl || res?.data?.inviteUrl;
@@ -112,53 +124,64 @@ export default function UserRequestsPage() {
       if (inviteObj) {
         setActiveInvites((prev) => [inviteObj, ...prev]);
       } else {
-        fetchActiveInvites();
+        fetchActiveInvites(true);
       }
 
-      notify.success("Registration invite link generated!");
+      notify.success("Invite link generated");
     } catch (error) {
-      const errMessage = error?.response?.data?.message || error?.response?.data?.error || error?.message || "Failed to generate invite link";
+      const errMessage =
+        error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        "Failed to generate invite link";
       notify.error(errMessage);
     } finally {
       setGenerating(false);
     }
   };
 
-  // Copy Generated Link to Clipboard
   const handleCopy = () => {
     if (!generatedLink) return;
     navigator.clipboard.writeText(generatedLink);
     setCopied(true);
-    notify.success("Invite link copied to clipboard!");
+    notify.success("Invite link copied");
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // Approve User Access Request
   const handleApprove = async (userId, name) => {
     setActionLoadingId(userId);
     try {
       await userService.toggleUserStatus(userId);
-      setPendingRequests((prev) => prev.filter((r) => (r._id || r.id) !== userId));
-      notify.success(`Approved account for ${name}`);
+      setPendingRequests((prev) =>
+        prev.filter((r) => (r._id || r.id) !== userId)
+      );
+      notify.success(`Approved ${name}`);
     } catch (error) {
-      const errMessage = error?.response?.data?.message || error?.response?.data?.error || `Failed to approve ${name}`;
+      const errMessage =
+        error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        `Failed to approve ${name}`;
       notify.error(errMessage);
     } finally {
       setActionLoadingId(null);
     }
   };
 
-  // Reject / Delete User Request
   const handleRejectConfirm = async () => {
     if (!rejectTarget) return;
     const { userId, name } = rejectTarget;
     setActionLoadingId(userId);
     try {
       await userService.deleteUser(userId);
-      setPendingRequests((prev) => prev.filter((r) => (r._id || r.id) !== userId));
-      notify.error(`Rejected access request from ${name}`);
+      setPendingRequests((prev) =>
+        prev.filter((r) => (r._id || r.id) !== userId)
+      );
+      notify.error(`Rejected request from ${name}`);
     } catch (error) {
-      const errMessage = error?.response?.data?.message || error?.response?.data?.error || `Failed to reject request`;
+      const errMessage =
+        error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        "Failed to reject request";
       notify.error(errMessage);
     } finally {
       setActionLoadingId(null);
@@ -166,14 +189,15 @@ export default function UserRequestsPage() {
     }
   };
 
-  // Revoke Invite Token
   const handleRevokeInvite = async (inviteId) => {
     setActionLoadingId(inviteId);
     try {
       await userService.revokeInvite(inviteId);
-      setActiveInvites((prev) => prev.filter((inv) => (inv._id || inv.id) !== inviteId));
+      setActiveInvites((prev) =>
+        prev.filter((inv) => (inv._id || inv.id) !== inviteId)
+      );
       notify.error("Invite token revoked");
-    } catch (error) {
+    } catch {
       notify.error("Failed to revoke invite token");
     } finally {
       setActionLoadingId(null);
@@ -181,60 +205,94 @@ export default function UserRequestsPage() {
   };
 
   return (
-    <div className="space-y-5 font-body text-main">
+    <div className="space-y-5 font-body text-main sm:space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border-divider pb-5">
+      <div className="flex flex-col justify-between gap-3.5 border-b border-white/[0.07] pb-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-main">
-            Invites & Access Requests
+          <h1 className="font-heading text-xl font-bold tracking-tight text-main sm:text-2xl">
+            Invites &amp; Access
           </h1>
           <p className="mt-0.5 text-xs text-sub">
-            Generate single-use onboarding links and approve pending staff accounts.
+            Single-use onboarding links and pending operator approvals.
           </p>
         </div>
 
-        {/* Refresh Action Button */}
         <button
           type="button"
           onClick={() => {
-            fetchPendingRequests();
-            fetchActiveInvites();
+            fetchPendingRequests(false);
+            fetchActiveInvites(false);
           }}
-          className="self-start sm:self-auto inline-flex h-9 items-center gap-1.5 px-3.5 rounded-lg bg-card-panel border border-border-divider text-main text-xs font-semibold hover:border-sub transition-colors cursor-pointer"
+          className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 self-start rounded-xl border border-white/[0.08] bg-[#0b0e17] px-3 font-mono text-xs font-semibold text-sub transition-colors hover:border-white/[0.16] hover:text-main active:scale-95 sm:self-auto"
         >
-          <ArrowClockwise size={15} className={loadingPending || loadingInvites ? "animate-spin text-primary-cyan" : ""} />
+          <ArrowClockwise
+            size={14}
+            className={
+              loadingPending || loadingInvites
+                ? "animate-spin text-primary-cyan"
+                : ""
+            }
+          />
           <span>Refresh</span>
         </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {/* Vercel 1px Hairline Summary Ledger */}
+      <section className="grid grid-cols-2 divide-x divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b0e17] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]">
+        <div className="p-4">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-sub">
+            Pending Approvals
+          </span>
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-amber-300">
+            {pendingRequests.length}
+          </p>
+        </div>
+        <div className="p-4">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-sub">
+            Active Invite Tokens
+          </span>
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-primary-cyan">
+            {activeInvites.length}
+          </p>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
         {/* Left Column: Invite Link Generator */}
-        <div className="lg:col-span-1 rounded-2xl border border-border-divider bg-card-panel p-5 space-y-4 self-start sticky top-6">
-          <div className="flex items-center gap-2.5 text-primary-cyan border-b border-border-divider pb-3">
-            <UserPlus size={22} weight="duotone" />
-            <h2 className="font-heading font-bold text-base uppercase text-main">Generate Registration Link</h2>
+        <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#0b0e17] p-4 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] sm:p-5 lg:sticky lg:top-6 lg:col-span-4">
+          <div className="border-b border-white/[0.06] pb-3">
+            <h2 className="text-sm font-semibold tracking-tight text-main">
+              New Invite Link
+            </h2>
+            <p className="text-xs text-sub">
+              Single-use onboarding token for new team members
+            </p>
           </div>
 
-          <form onSubmit={handleGenerateLink} className="space-y-4">
+          <form onSubmit={handleGenerateLink} className="space-y-3.5">
             <div>
-              <label className="block text-xs font-mono uppercase text-sub mb-1.5">Target Account Role</label>
+              <label className="mb-1.5 block font-mono text-[10px] uppercase tracking-wider text-sub">
+                Target Role
+              </label>
               <select
                 value={selectedRole}
                 onChange={(e) => setSelectedRole(e.target.value)}
-                className="w-full bg-app-bg border border-border-divider rounded-xl px-3 py-2.5 text-xs text-main focus:outline-none focus:border-primary-cyan"
+                className="h-9.5 w-full cursor-pointer rounded-xl border border-white/[0.08] bg-[#070910] px-3 text-xs text-main focus:border-white/[0.2] focus:outline-none"
               >
                 <option value="staff">Staff Member</option>
-                <option value="operator">Gaming Lounge Operator</option>
-                <option value="admin">Administrator / Manager</option>
+                <option value="operator">Floor Operator</option>
+                <option value="admin">Administrator</option>
               </select>
             </div>
 
             <div>
-              <label className="block text-xs font-mono uppercase text-sub mb-1.5">Link Expiration Window</label>
+              <label className="mb-1.5 block font-mono text-[10px] uppercase tracking-wider text-sub">
+                Expiration Window
+              </label>
               <select
                 value={expiryHours}
                 onChange={(e) => setExpiryHours(e.target.value)}
-                className="w-full bg-app-bg border border-border-divider rounded-xl px-3 py-2.5 text-xs text-main focus:outline-none focus:border-primary-cyan"
+                className="h-9.5 w-full cursor-pointer rounded-xl border border-white/[0.08] bg-[#070910] px-3 font-mono text-xs text-main focus:border-white/[0.2] focus:outline-none"
               >
                 <option value="12">12 Hours</option>
                 <option value="24">24 Hours (1 Day)</option>
@@ -245,145 +303,150 @@ export default function UserRequestsPage() {
             <button
               type="submit"
               disabled={generating}
-              className="w-full py-2.5 px-4 rounded-xl bg-primary-cyan text-app-bg font-bold text-xs uppercase tracking-wider hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2 transition-all cursor-pointer"
+              className="flex h-9.5 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-white font-mono text-xs font-bold text-[#05070E] transition-all hover:bg-white/90 active:scale-[0.98] disabled:opacity-50"
             >
-              {generating ? (
-                <>
-                  <Spinner size={16} className="animate-spin" />
-                  <span>Generating Token...</span>
-                </>
-              ) : (
-                <>
-                  <Link size={16} weight="bold" />
-                  <span>Create Registration Link</span>
-                </>
-              )}
+              {generating ? "Generating..." : "Create Registration Link"}
             </button>
           </form>
 
-          {/* Generated Link Output Container */}
           {generatedLink && (
-            <div className="mt-4 p-3.5 rounded-xl bg-app-bg border border-primary-cyan/40 space-y-2 animate-fadeIn">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-mono uppercase font-bold text-primary-cyan">Active Invite URL</span>
-                <span className="text-[10px] font-mono text-sub">Expires in {expiryHours}h</span>
+            <div className="space-y-2 rounded-xl border border-primary-cyan/30 bg-[#070910] p-3">
+              <div className="flex items-center justify-between font-mono text-[10px]">
+                <span className="font-bold text-primary-cyan">
+                  Ready to Share
+                </span>
+                <span className="text-sub">TTL: {expiryHours}h</span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <input
                   type="text"
                   readOnly
                   value={generatedLink}
-                  className="w-full bg-card-panel border border-border-divider rounded-lg px-2.5 py-2 text-xs text-main font-mono truncate focus:outline-none"
+                  onFocus={(e) => e.target.select()}
+                  className="h-8.5 w-full truncate rounded-lg border border-white/[0.08] bg-[#0b0e17] px-2.5 font-mono text-[11px] text-main focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleCopy}
-                  className={`p-2 rounded-lg border transition-all shrink-0 cursor-pointer ${
+                  className={`grid size-8.5 shrink-0 cursor-pointer place-items-center rounded-lg border transition-colors ${
                     copied
-                      ? "bg-available/20 border-available text-available"
-                      : "bg-card-panel border-border-divider text-primary-cyan hover:bg-card-panel/80"
+                      ? "border-emerald-400/40 bg-emerald-400/15 text-emerald-300"
+                      : "border-white/[0.08] bg-[#0b0e17] text-main hover:border-white/[0.18]"
                   }`}
                   title="Copy Link"
                 >
-                  {copied ? <Check size={18} weight="bold" /> : <Copy size={18} />}
+                  {copied ? (
+                    <Check size={15} weight="bold" />
+                  ) : (
+                    <Copy size={15} />
+                  )}
                 </button>
               </div>
             </div>
           )}
         </div>
 
-        {/* Right Column: Pending Requests & Active Generated Tokens */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Section 1: Pending Access Approval Requests */}
-          <div className="rounded-2xl border border-border-divider bg-card-panel p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-border-divider pb-3">
-              <div className="flex items-center gap-2 text-warning">
-                <Clock size={20} weight="duotone" />
-                <h2 className="font-heading font-bold text-base uppercase text-main">Pending Access Requests</h2>
+        {/* Right Column: Pending Requests & Active Tokens */}
+        <div className="space-y-5 lg:col-span-8">
+          {/* Pending Access Requests */}
+          <div className="rounded-2xl border border-white/[0.08] bg-[#0b0e17] p-4 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] sm:p-5">
+            <div className="flex items-center justify-between pb-3">
+              <div>
+                <h2 className="text-sm font-semibold tracking-tight text-main">
+                  Pending Access Requests
+                </h2>
+                <p className="text-xs text-sub">
+                  Accounts that completed onboarding and await authorization
+                </p>
               </div>
-              <span className="font-mono text-xs font-bold text-sub bg-app-bg px-2.5 py-1 rounded-full border border-border-divider">
-                {pendingRequests.length} Pending
+              <span className="rounded-full bg-white/[0.05] px-2.5 py-0.5 font-mono text-[11px] font-bold text-sub">
+                {pendingRequests.length}
               </span>
             </div>
 
             {loadingPending ? (
-              <div className="py-8 flex flex-col items-center justify-center text-sub space-y-2">
-                <Spinner size={24} className="animate-spin text-primary-cyan" />
-                <p className="text-xs font-mono">Fetching pending approvals...</p>
-              </div>
+              <Loader
+                variant="skeleton-table"
+                lines={3}
+                text="Loading pending requests..."
+              />
             ) : pendingRequests.length === 0 ? (
-              <div className="py-8 text-center space-y-2">
-                <CheckCircle size={32} className="mx-auto text-available/50" weight="duotone" />
-                <p className="text-xs text-sub italic">No pending operator requests at this time.</p>
+              <div className="rounded-xl border border-white/[0.06] bg-[#070910] py-8 text-center">
+                <p className="text-xs font-medium text-main">
+                  No pending requests
+                </p>
+                <p className="mt-0.5 font-mono text-[11px] text-sub">
+                  New onboarded staff accounts will appear here automatically
+                </p>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.07] bg-[#070910]">
                 {pendingRequests.map((req) => {
                   const reqId = req._id || req.id;
                   const isProcessing = actionLoadingId === reqId;
+                  const handle = req.username
+                    ? `@${req.username}`
+                    : req.email || "new_member";
 
                   return (
                     <div
                       key={reqId}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-app-bg border border-border-divider hover:border-border-divider/80 transition-all"
+                      className="flex flex-col justify-between gap-3 px-4 py-3.5 sm:flex-row sm:items-center"
                     >
-                      <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-card-panel border border-border-divider flex items-center justify-center text-primary-cyan shrink-0 font-bold font-mono overflow-hidden">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full border border-white/[0.12] bg-[#0b0e17] font-mono text-xs font-bold text-primary-cyan">
                           {req.photoUrl || req.avatar ? (
-                            <img src={req.photoUrl || req.avatar} alt={req.name} className="w-full h-full object-cover rounded-xl" />
+                            <img
+                              src={req.photoUrl || req.avatar}
+                              alt={req.name}
+                              className="size-full object-cover"
+                            />
                           ) : (
-                            req.name?.charAt(0).toUpperCase() || <User size={20} />
+                            (req.name?.charAt(0) || "U").toUpperCase()
                           )}
                         </div>
 
-                        <div className="space-y-1">
-                          <p className="text-xs font-bold text-main flex items-center gap-2">
-                            <span>{req.name || "Unnamed User"}</span>
-                            <span className="font-mono text-[9px] uppercase font-bold text-primary-cyan bg-primary-cyan/10 px-2 py-0.5 rounded border border-primary-cyan/20">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-main">
+                              {handle}
+                            </span>
+                            <span className="text-xs text-sub">
+                              · {req.name || "Unnamed"}
+                            </span>
+                            <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.2 font-mono text-[9px] font-semibold capitalize text-sub">
                               {req.role || "staff"}
                             </span>
-                          </p>
-                          
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-sub font-mono">
-                            {req.email && (
-                              <p className="flex items-center gap-1">
-                                <EnvelopeSimple size={14} className="text-primary-cyan" />
-                                <span>{req.email}</span>
-                              </p>
-                            )}
-                            {req.phone && (
-                              <p className="flex items-center gap-1">
-                                <Phone size={14} className="text-primary-cyan" />
-                                <span>{req.phone}</span>
-                              </p>
-                            )}
                           </div>
 
-                          <p className="text-[10px] text-sub font-mono">
-                            Registered: {req.createdAt ? new Date(req.createdAt).toLocaleString() : "Recently"}
+                          <p className="mt-0.5 truncate font-mono text-[11px] text-sub">
+                            {req.email || "No email"}
+                            {req.phone ? ` · ${req.phone}` : ""}
                           </p>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                      <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
                         <button
                           type="button"
                           disabled={isProcessing}
                           onClick={() => handleApprove(reqId, req.name)}
-                          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-available/10 border border-available/30 text-available text-xs font-bold hover:bg-available/20 transition-colors disabled:opacity-50 cursor-pointer"
+                          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-400/15 px-3 font-mono text-xs font-bold text-emerald-300 transition-colors hover:bg-emerald-400/25 disabled:opacity-50"
                         >
-                          {isProcessing ? <Spinner size={16} className="animate-spin" /> : <CheckCircle size={16} />}
+                          <CheckCircle size={14} weight="bold" />
                           <span>Approve</span>
                         </button>
 
                         <button
                           type="button"
                           disabled={isProcessing}
-                          onClick={() => setRejectTarget({ userId: reqId, name: req.name })}
-                          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-occupied/10 border border-occupied/30 text-occupied text-xs font-bold hover:bg-occupied/20 transition-colors disabled:opacity-50 cursor-pointer"
+                          onClick={() =>
+                            setRejectTarget({ userId: reqId, name: req.name })
+                          }
+                          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-rose-500/15 px-3 font-mono text-xs font-bold text-rose-300 transition-colors hover:bg-rose-500/25 disabled:opacity-50"
                         >
-                          {isProcessing ? <Spinner size={16} className="animate-spin" /> : <XCircle size={16} />}
+                          <XCircle size={14} weight="bold" />
                           <span>Reject</span>
                         </button>
                       </div>
@@ -394,26 +457,34 @@ export default function UserRequestsPage() {
             )}
           </div>
 
-          {/* Section 2: Active Generated Tokens */}
-          <div className="rounded-2xl border border-border-divider bg-card-panel p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-border-divider pb-3">
-              <div className="flex items-center gap-2 text-primary-cyan">
-                <ShieldCheck size={20} weight="duotone" />
-                <h2 className="font-heading font-bold text-base uppercase text-main">Active Generated Tokens</h2>
+          {/* Active Generated Tokens */}
+          <div className="rounded-2xl border border-white/[0.08] bg-[#0b0e17] p-4 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] sm:p-5">
+            <div className="flex items-center justify-between pb-3">
+              <div>
+                <h2 className="text-sm font-semibold tracking-tight text-main">
+                  Active Tokens
+                </h2>
+                <p className="text-xs text-sub">
+                  Unclaimed single-use onboarding tokens
+                </p>
               </div>
-              <span className="font-mono text-xs font-bold text-sub bg-app-bg px-2.5 py-1 rounded-full border border-border-divider">
-                {activeInvites.length} Active
+              <span className="rounded-full bg-white/[0.05] px-2.5 py-0.5 font-mono text-[11px] font-bold text-sub">
+                {activeInvites.length}
               </span>
             </div>
 
             {loadingInvites ? (
-              <div className="py-6 flex items-center justify-center text-sub space-y-2">
-                <Spinner size={20} className="animate-spin text-primary-cyan" />
-              </div>
+              <Loader
+                variant="skeleton-table"
+                lines={2}
+                text="Loading active tokens..."
+              />
             ) : activeInvites.length === 0 ? (
-              <p className="text-xs text-sub italic py-4 text-center">No active registration tokens generated yet.</p>
+              <div className="rounded-xl border border-white/[0.06] bg-[#070910] py-7 text-center font-mono text-xs text-sub">
+                No active invite tokens
+              </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.07] bg-[#070910]">
                 {activeInvites.map((inv) => {
                   const invId = inv._id || inv.id;
                   const isRevoking = actionLoadingId === invId;
@@ -421,29 +492,35 @@ export default function UserRequestsPage() {
                   return (
                     <div
                       key={invId}
-                      className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-app-bg border border-border-divider hover:border-border-divider/80 transition-all"
+                      className="flex items-center justify-between gap-3 px-4 py-3"
                     >
-                      <div className="min-w-0 space-y-1">
-                        <p className="font-mono text-xs font-bold text-main truncate tracking-wide">
+                      <div className="min-w-0">
+                        <p className="truncate font-mono text-xs font-bold text-main">
                           {inv.token}
                         </p>
-                        <div className="flex items-center gap-2 text-[10px] font-mono text-sub">
-                          <span className="uppercase font-bold text-primary-cyan">Role: {inv.role}</span>
-                          <span>•</span>
-                          <span className="text-warning">
-                            Expires: {inv.expiresAt ? new Date(inv.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "24h"}
-                          </span>
-                        </div>
+                        <p className="mt-0.5 font-mono text-[10px] text-sub">
+                          Role:{" "}
+                          <strong className="capitalize text-primary-cyan">
+                            {inv.role}
+                          </strong>{" "}
+                          · Expires{" "}
+                          {inv.expiresAt
+                            ? new Date(inv.expiresAt).toLocaleTimeString([], {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })
+                            : "24h"}
+                        </p>
                       </div>
 
                       <button
                         type="button"
                         disabled={isRevoking}
                         onClick={() => handleRevokeInvite(invId)}
-                        className="p-2 rounded-xl bg-occupied/10 text-occupied border border-occupied/20 hover:bg-occupied/20 disabled:opacity-50 transition-colors shrink-0 cursor-pointer"
+                        className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-rose-500/25 bg-rose-500/10 text-rose-400 transition-colors hover:bg-rose-500/20 disabled:opacity-50"
                         title="Revoke Invite Token"
                       >
-                        {isRevoking ? <Spinner size={16} className="animate-spin" /> : <Trash size={16} />}
+                        <Trash size={14} />
                       </button>
                     </div>
                   );
@@ -459,8 +536,10 @@ export default function UserRequestsPage() {
         onClose={() => setRejectTarget(null)}
         onConfirm={handleRejectConfirm}
         title="Reject Access Request"
-        message={`Reject and remove the access request from ${rejectTarget?.name || "this user"}?`}
-        confirmText="Reject Request"
+        message={`Reject and remove the access request from ${
+          rejectTarget?.name || "this user"
+        }?`}
+        confirmText="Reject"
         danger
       />
     </div>

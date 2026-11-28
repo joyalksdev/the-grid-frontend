@@ -1,5 +1,5 @@
 // src/pages/admin/GamesManagement.jsx
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   GameController,
   Plus,
@@ -23,7 +23,6 @@ import { notify } from "../../utils/toastController";
 import Loader from "../../components/ui/Loader";
 import ConfirmModal from "../../components/ui/ConfirmModal";
 import Dropdown from "../../components/ui/Dropdown";
-import { INPUT_CLASS } from "../../components/ui/Sheet";
 import GameFormSheet from "../../components/games/GameFormSheet";
 import { EMPTY_GAME_FORM, getModeLabel } from "../../constants/games";
 import api from "../../services/api";
@@ -83,27 +82,29 @@ export default function GamesManagement() {
   // Delete
   const [gameToDelete, setGameToDelete] = useState(null);
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [gamesData, screensData, hardwareData] = await Promise.all([
-        gameService.getGames(),
-        screenService.getScreens().catch(() => []),
-        api.get("/hardware").then((res) => res.data).catch(() => []),
-      ]);
-      setGames(Array.isArray(gamesData) ? gamesData : []);
-      setScreens(Array.isArray(screensData) ? screensData : []);
-      setHardwareList(Array.isArray(hardwareData) ? hardwareData : []);
-    } catch {
-      notify.error("Failed to load game catalog");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    let active = true;
+    Promise.all([
+      gameService.getGames(),
+      screenService.getScreens().catch(() => []),
+      api.get("/hardware").then((res) => res.data).catch(() => []),
+    ])
+      .then(([gamesData, screensData, hardwareData]) => {
+        if (!active) return;
+        setGames(Array.isArray(gamesData) ? gamesData : []);
+        setScreens(Array.isArray(screensData) ? screensData : []);
+        setHardwareList(Array.isArray(hardwareData) ? hardwareData : []);
+      })
+      .catch(() => {
+        if (active) notify.error("Failed to load game catalog");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Replace a single game in local state (avoids refetching everything)
   const upsertLocal = (saved) =>
@@ -282,35 +283,48 @@ export default function GamesManagement() {
   /* ---------------- render ---------------- */
 
   return (
-    <div className="space-y-5 font-body text-main">
+    <div className="space-y-5 font-body text-main sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 border-b border-border-divider pb-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3.5 border-b border-white/[0.07] pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-main">
-            Games Catalog
-          </h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="font-heading text-xl font-bold tracking-tight text-main sm:text-2xl">
+              Games Catalog
+            </h1>
+            <span className="rounded-full border border-white/[0.08] bg-[#0b0e17] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-sub">
+              {games.length}
+            </span>
+          </div>
           <p className="mt-0.5 text-xs text-sub">
-            Manage titles, modes, and station assignments ({games.length} titles).
+            Manage titles, supported modes, and station assignments.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex rounded-xl border border-border-divider bg-card-panel p-1">
+          <div className="flex rounded-xl border border-white/[0.08] bg-[#090c14] p-1">
             {[
               { key: "store", label: "Catalog", icon: GameController },
-              { key: "admin_columns", label: "Station Matrix", icon: ArrowsLeftRight },
+              {
+                key: "admin_columns",
+                label: "Station Matrix",
+                icon: ArrowsLeftRight,
+              },
             ].map(({ key, label, icon: Icon }) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setViewMode(key)}
-                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors ${
                   viewMode === key
-                    ? "bg-app-bg text-main ring-1 ring-border-divider"
+                    ? "border border-white/[0.1] bg-white/[0.08] text-main"
                     : "text-sub hover:text-main"
                 }`}
               >
-                <Icon size={14} className={viewMode === key ? "text-primary-cyan" : ""} /> {label}
+                <Icon
+                  size={13}
+                  className={viewMode === key ? "text-primary-cyan" : ""}
+                />{" "}
+                {label}
               </button>
             ))}
           </div>
@@ -318,7 +332,7 @@ export default function GamesManagement() {
           <button
             type="button"
             onClick={openCreate}
-            className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-primary-cyan px-3.5 text-xs font-bold text-app-bg transition-all hover:brightness-110 ${FOCUS}`}
+            className={`flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3.5 font-mono text-xs font-bold text-[#05070E] transition-all hover:bg-white/90 active:scale-[0.98] ${FOCUS}`}
           >
             <Plus size={14} weight="bold" /> Add Game
           </button>
@@ -404,7 +418,11 @@ export default function GamesManagement() {
 
       {/* Content */}
       {loading ? (
-        <Loader variant="skeleton-table" lines={5} text="Loading game catalog..." />
+        <Loader
+          variant="skeleton-card"
+          lines={6}
+          text="Loading game catalog..."
+        />
       ) : viewMode === "store" ? (
         filteredGames.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-12 text-center rounded-2xl border border-dashed border-border-divider bg-card-panel/30">

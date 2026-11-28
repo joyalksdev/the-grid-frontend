@@ -1,5 +1,5 @@
 // src/pages/admin/CreateBookingPage.jsx
-import React, { useState, useEffect, useId, useMemo, useCallback } from "react";
+import { useState, useEffect, useId, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { bookingService } from "../../services/bookingService";
 import { customerService } from "../../services/customerService";
@@ -24,11 +24,7 @@ import {
   Plus,
   Gauge,
   ArrowsClockwise,
-  Sparkle,
-  Info,
   ShieldCheck,
-  Tag,
-  Percent,
 } from "@phosphor-icons/react";
 
 const MODE_METADATA = {
@@ -151,7 +147,6 @@ export default function CreateBookingPage() {
   // Pricing & live discounts synced from backend pricingService via PricingContext
   const {
     matrix,
-    offers,
     calculateSessionPricing,
     fetchPricing,
   } = usePricing();
@@ -218,31 +213,25 @@ export default function CreateBookingPage() {
       .catch(() => setGamesList([]));
   }, [fetchPricing]);
 
-  // Ensure current mode exists in dynamicModes
-  useEffect(() => {
-    if (dynamicModes.length > 0 && !dynamicModes.some((m) => m.value === formData.mode)) {
-      setFormData((prev) => ({ ...prev, mode: dynamicModes[0].value }));
-    }
-  }, [dynamicModes, formData.mode]);
-
   // Fetch bookings for the selected date to mark conflict slots
-  const fetchDateBookings = useCallback(async (dateStr) => {
-    setLoadingSlots(true);
-    try {
-      const data = await bookingService.getBookings({ date: dateStr });
-      setExistingDateBookings(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setExistingDateBookings([]);
-    } finally {
-      setLoadingSlots(false);
-    }
-  }, []);
-
   useEffect(() => {
-    if (formData.date) {
-      fetchDateBookings(formData.date);
-    }
-  }, [formData.date, fetchDateBookings]);
+    if (!formData.date) return;
+    let active = true;
+    bookingService
+      .getBookings({ date: formData.date })
+      .then((data) => {
+        if (active) setExistingDateBookings(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        if (active) setExistingDateBookings([]);
+      })
+      .finally(() => {
+        if (active) setLoadingSlots(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [formData.date]);
 
   // Available durations dynamically derived from backend matrix for the selected mode
   const availableDurations = useMemo(() => {
@@ -263,29 +252,25 @@ export default function CreateBookingPage() {
     return keys.length > 0 ? keys : [30, 60];
   }, [matrix]);
 
-  useEffect(() => {
-    if (!availableDurations.includes(formData.duration)) {
-      setFormData((f) => ({
-        ...f,
-        duration: availableDurations.includes(60) ? 60 : availableDurations[0] || 60,
-      }));
-    }
-  }, [availableDurations, formData.duration]);
+  const effectiveDuration = availableDurations.includes(formData.duration)
+    ? formData.duration
+    : availableDurations.includes(60)
+    ? 60
+    : availableDurations[0] || 60;
 
-  useEffect(() => {
-    const extVal = Number(formData.extensionDuration || 0);
-    if (extVal !== 0 && !availableExtensions.includes(extVal)) {
-      setFormData((f) => ({ ...f, extensionDuration: 0 }));
-    }
-  }, [availableExtensions, formData.extensionDuration]);
+  const effectiveExtDuration = availableExtensions.includes(
+    Number(formData.extensionDuration || 0)
+  )
+    ? Number(formData.extensionDuration || 0)
+    : 0;
 
   const totalSessionDuration = useMemo(() => {
-    return Number(formData.duration || 60) + Number(formData.extensionDuration || 0);
-  }, [formData.duration, formData.extensionDuration]);
+    return Number(effectiveDuration) + Number(effectiveExtDuration);
+  }, [effectiveDuration, effectiveExtDuration]);
 
   // Real-time pricing (base session + GTA6_Launch extension) synced from backend pricingService
   const currentPricing = useMemo(() => {
-    const base = calculateSessionPricing(formData.mode, formData.duration, false) || {
+    const base = calculateSessionPricing(formData.mode, effectiveDuration, false) || {
       basePrice: 0,
       finalPrice: 0,
       discountAmount: 0,
@@ -293,7 +278,7 @@ export default function CreateBookingPage() {
       hasDiscount: false,
     };
 
-    const extMins = Number(formData.extensionDuration || 0);
+    const extMins = Number(effectiveExtDuration);
     const ext =
       extMins > 0
         ? calculateSessionPricing("GTA 6", extMins, true) || {
@@ -320,14 +305,7 @@ export default function CreateBookingPage() {
       activeOffer: base.activeOffer || ext.activeOffer,
       hasDiscount: base.hasDiscount || ext.hasDiscount,
     };
-  }, [formData.mode, formData.duration, formData.extensionDuration, calculateSessionPricing]);
-
-  // Auto-sync amountPaid with discounted finalPrice when mode/duration/extension/discounts change
-  useEffect(() => {
-    if (currentPricing.finalPrice > 0) {
-      setFormData((f) => ({ ...f, amountPaid: String(currentPricing.finalPrice) }));
-    }
-  }, [currentPricing.finalPrice, formData.mode, formData.duration, formData.extensionDuration]);
+  }, [formData.mode, effectiveDuration, effectiveExtDuration, calculateSessionPricing]);
 
   // Selected screen object
   const currentScreen = useMemo(() => {
@@ -393,8 +371,6 @@ export default function CreateBookingPage() {
   useEffect(() => {
     const query = formData.customerName.trim() || formData.phoneNumber.trim();
     if (query.length < 2) {
-      setCustomers([]);
-      setShowDropdown(false);
       return;
     }
 
@@ -403,7 +379,7 @@ export default function CreateBookingPage() {
         const results = await customerService.searchCustomers(query);
         setCustomers(Array.isArray(results) ? results : []);
         setShowDropdown(results.length > 0);
-      } catch (err) {
+      } catch {
         setCustomers([]);
       }
     }, 200);
@@ -600,7 +576,6 @@ export default function CreateBookingPage() {
                 <div className="flex items-center gap-1.5 text-xs font-mono">
                   {currentPricing.hasDiscount ? (
                     <span className="flex items-center gap-1 text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">
-                      <Sparkle size={12} weight="fill" />
                       Live Rate: {formatINR(currentPricing.finalPrice)}
                       <span className="line-through text-sub font-normal text-[10px] ml-1">
                         {formatINR(currentPricing.basePrice)}
@@ -1222,7 +1197,6 @@ export default function CreateBookingPage() {
                 {currentPricing.hasDiscount && (
                   <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs flex items-center justify-between">
                     <span className="text-emerald-300 flex items-center gap-1.5 font-medium text-[11px]">
-                      <Sparkle size={14} className="text-emerald-400 shrink-0" weight="fill" />
                       {currentPricing.activeOffer?.title || "Active Discount Applied"}
                     </span>
                     <span className="font-mono font-bold text-emerald-400">

@@ -1,12 +1,10 @@
 // src/components/tasks/TaskCard.jsx
-import React from "react";
 import { Reorder, useDragControls } from "framer-motion";
 import {
   Check,
   Trash,
   PencilSimple,
   DotsSixVertical,
-  User,
   Clock,
   WarningCircle,
 } from "@phosphor-icons/react";
@@ -27,7 +25,10 @@ function formatSchedule(iso) {
       minute: "2-digit",
     });
   }
-  return dateObj.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return dateObj.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
 }
 
 function formatCompletedTime(iso) {
@@ -38,10 +39,10 @@ function formatCompletedTime(iso) {
 }
 
 const PRIORITY_STYLES = {
-  urgent: "border-occupied/30 bg-occupied/10 text-occupied",
-  high: "border-warning/30 bg-warning/10 text-warning",
-  medium: "border-border-divider bg-card-panel text-sub",
-  low: "border-border-divider/70 bg-card-panel/60 text-sub/80",
+  urgent: "border-occupied/30 bg-occupied/12 text-occupied",
+  high: "border-amber-400/30 bg-amber-400/12 text-amber-300",
+  medium: "border-white/[0.08] bg-[#0b0e17] text-sub",
+  low: "border-white/[0.06] bg-[#0b0e17]/60 text-sub/80",
 };
 
 export default function TaskCard({
@@ -52,11 +53,17 @@ export default function TaskCard({
   isOwnerOrAdmin,
 }) {
   const dragControls = useDragControls();
-  const isCompleted = task.status === "completed" || task.status === "verified";
-  const isUrgent = !isCompleted && (task.priority === "urgent" || task.priority === "high");
+  const isCompleted =
+    task.status === "completed" || task.status === "verified";
+  const isUrgent =
+    !isCompleted && (task.priority === "urgent" || task.priority === "high");
 
-  const assigneeName = task.assignedTo?.name || task.assignedTo?.username;
-  const completedByName = task.completedBy?.name || task.completedBy?.username;
+  const assigneeHandle = task.assignedTo?.username
+    ? `@${task.assignedTo.username}`
+    : task.assignedTo?.name;
+  const completedByHandle = task.completedBy?.username
+    ? `@${task.completedBy.username}`
+    : task.completedBy?.name;
   const completedTime = formatCompletedTime(task.completedAt);
 
   return (
@@ -67,13 +74,13 @@ export default function TaskCard({
       initial={{ opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.98 }}
-      transition={{ duration: 0.15, ease: "easeOut" }}
+      transition={{ duration: 0.14, ease: "easeOut" }}
       className={`group relative flex items-start gap-2.5 rounded-xl border p-3 transition-colors duration-150 ${
         isCompleted
-          ? "border-border-divider/60 bg-app-bg/40"
+          ? "border-white/[0.05] bg-[#070910]/60"
           : isUrgent && task.priority === "urgent"
-          ? "border-occupied/40 bg-occupied/[0.03]"
-          : "border-border-divider bg-app-bg hover:border-sub/40"
+          ? "border-occupied/40 bg-[#070910]"
+          : "border-white/[0.08] bg-[#070910] hover:border-white/[0.16]"
       }`}
     >
       {isOwnerOrAdmin && (
@@ -94,8 +101,8 @@ export default function TaskCard({
         aria-label={isCompleted ? "Mark incomplete" : "Mark complete"}
         className={`mt-0.5 grid size-5 shrink-0 cursor-pointer place-items-center rounded-md border transition-all duration-150 touch-manipulation ${FOCUS} ${
           isCompleted
-            ? "border-available bg-available text-app-bg"
-            : "border-border-divider bg-card-panel text-transparent hover:border-primary-cyan"
+            ? "border-emerald-400 bg-emerald-400 text-[#05070E]"
+            : "border-white/[0.15] bg-[#0b0e17] text-transparent hover:border-primary-cyan"
         }`}
       >
         <Check size={12} weight="bold" aria-hidden="true" />
@@ -105,31 +112,30 @@ export default function TaskCard({
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex items-start justify-between gap-2">
           <h4
-            className={`text-xs font-semibold leading-snug ${
+            className={`text-xs font-medium leading-snug ${
               isCompleted ? "text-sub line-through" : "text-main"
             }`}
           >
             {task.title}
           </h4>
 
-          {/* Action Buttons */}
           {isOwnerOrAdmin && (
             <div className="flex shrink-0 items-center gap-0.5 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">
               <button
                 type="button"
                 onClick={() => onEdit(task)}
                 aria-label="Edit task"
-                className={`grid size-6 cursor-pointer place-items-center rounded-md text-sub transition-colors hover:bg-card-panel hover:text-primary-cyan ${FOCUS}`}
+                className={`grid size-6 cursor-pointer place-items-center rounded-md text-sub transition-colors hover:bg-white/[0.06] hover:text-main ${FOCUS}`}
               >
-                <PencilSimple size={13} aria-hidden="true" />
+                <PencilSimple size={12} aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => onDelete(task)}
                 aria-label="Delete task"
-                className={`grid size-6 cursor-pointer place-items-center rounded-md text-sub transition-colors hover:bg-occupied/10 hover:text-occupied ${FOCUS}`}
+                className={`grid size-6 cursor-pointer place-items-center rounded-md text-sub transition-colors hover:bg-occupied/15 hover:text-occupied ${FOCUS}`}
               >
-                <Trash size={13} aria-hidden="true" />
+                <Trash size={12} aria-hidden="true" />
               </button>
             </div>
           )}
@@ -146,36 +152,35 @@ export default function TaskCard({
         )}
 
         {/* Metadata Chips */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5 font-mono text-[10px]">
           {task.isOverdue && !isCompleted && (
-            <span className="inline-flex items-center gap-1 rounded border border-occupied/40 bg-occupied/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-occupied">
+            <span className="inline-flex items-center gap-1 rounded-full bg-occupied/15 px-1.5 py-0.2 text-[9px] font-bold uppercase text-occupied">
               <WarningCircle size={10} weight="fill" /> Overdue
             </span>
           )}
 
           <span
-            className={`inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider ${
+            className={`inline-flex items-center rounded-full border px-2 py-0.2 text-[9px] font-semibold uppercase ${
               PRIORITY_STYLES[task.priority] || PRIORITY_STYLES.medium
             }`}
           >
             {task.priority || "medium"}
           </span>
 
-          <span className="inline-flex items-center gap-1 rounded border border-border-divider bg-card-panel px-1.5 py-0.5 font-mono text-[10px] text-sub">
-            <User size={10} aria-hidden="true" className="text-primary-cyan" />
-            {assigneeName || "All Staff"}
+          <span className="rounded-full border border-white/[0.08] bg-[#0b0e17] px-2 py-0.2 text-sub">
+            {assigneeHandle || "All Staff"}
           </span>
 
           {task.scheduledFor && (
-            <span className="inline-flex items-center gap-1 rounded border border-border-divider bg-card-panel px-1.5 py-0.5 font-mono text-[10px] text-sub">
+            <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-[#0b0e17] px-2 py-0.2 text-sub">
               <Clock size={10} aria-hidden="true" />
               {formatSchedule(task.scheduledFor)}
             </span>
           )}
 
-          {isCompleted && (completedByName || completedTime) && (
-            <span className="inline-flex items-center gap-1 font-mono text-[10px] text-available">
-              ✓ {completedByName ? `${completedByName}` : "Done"}
+          {isCompleted && (completedByHandle || completedTime) && (
+            <span className="inline-flex items-center gap-1 text-emerald-400">
+              ✓ {completedByHandle || "Done"}
               {completedTime ? ` · ${completedTime}` : ""}
             </span>
           )}

@@ -1,5 +1,5 @@
 // src/pages/admin/BookingsPage.jsx
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Calendar,
@@ -245,10 +245,6 @@ export default function BookingsPage({ isStaff = false }) {
 
   // Sync URL query params when navigated from NotificationDrawer (without locking date filter)
   useEffect(() => {
-    const tabParam = searchParams.get("tab");
-    if (tabParam && TABS.some((t) => t.id === tabParam)) {
-      setActiveTab(tabParam);
-    }
     if (searchParams.has("date")) {
       searchParams.delete("date");
       setSearchParams(searchParams, { replace: true });
@@ -262,7 +258,7 @@ export default function BookingsPage({ isStaff = false }) {
       const list = Array.isArray(data) ? data : [];
       setBookings(list);
       setAllBookingsForMonth(list);
-    } catch (error) {
+    } catch {
       if (!silent) notify.error("Failed to load lounge bookings");
     } finally {
       if (!silent) setLoading(false);
@@ -270,8 +266,25 @@ export default function BookingsPage({ isStaff = false }) {
   }, []);
 
   useEffect(() => {
-    fetchBookings(false);
-  }, [fetchBookings]);
+    let active = true;
+    bookingService
+      .getBookings({})
+      .then((data) => {
+        if (!active) return;
+        const list = Array.isArray(data) ? data : [];
+        setBookings(list);
+        setAllBookingsForMonth(list);
+      })
+      .catch(() => {
+        if (active) notify.error("Failed to load lounge bookings");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Real-Time Socket Updates
   useEffect(() => {
@@ -313,7 +326,7 @@ export default function BookingsPage({ isStaff = false }) {
       await bookingService.updateBookingStatus(id, newStatus);
       notify.success(`Status updated to ${newStatus.replace("_", " ")}`);
       fetchBookings(true);
-    } catch (error) {
+    } catch {
       notify.error("Failed to update status");
     }
   };
@@ -350,7 +363,7 @@ export default function BookingsPage({ isStaff = false }) {
       await bookingService.deleteBooking(bookingToDelete);
       notify.success("Booking removed");
       fetchBookings(true);
-    } catch (error) {
+    } catch {
       notify.error("Failed to delete booking");
     } finally {
       setBookingToDelete(null);
@@ -586,160 +599,143 @@ export default function BookingsPage({ isStaff = false }) {
   }, [year, month, firstDayIndex, daysInMonth]);
 
   return (
-    <div className="space-y-5 font-body text-main">
+    <div className="space-y-5 font-body text-main sm:space-y-6">
       {/* Top Header & Layout Switcher */}
-      <div className="flex flex-col justify-between gap-4 border-b border-border-divider pb-5 lg:flex-row lg:items-center">
+      <div className="flex flex-col justify-between gap-3.5 border-b border-white/[0.07] pb-4 lg:flex-row lg:items-center">
         <div>
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-main">
-            Bookings
-          </h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="font-heading text-xl font-bold tracking-tight text-main sm:text-2xl">
+              Bookings
+            </h1>
+            <span className="rounded-full border border-white/[0.08] bg-[#0b0e17] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-sub">
+              {kpiStats.total}
+            </span>
+          </div>
           <p className="mt-0.5 text-xs text-sub">
-            Manage reservations, pending WhatsApp locks, check-ins, and refunds.
+            Reservations, pending WhatsApp locks, check-ins, and refunds.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
-          {/* View Mode Switcher */}
+          {/* iOS Segmented View Mode Switcher */}
           <div
-            className="flex items-center rounded-xl border border-border-divider bg-card-panel p-1"
+            className="flex items-center rounded-xl border border-white/[0.08] bg-[#090c14] p-1"
             role="group"
             aria-label="Booking Layout Mode"
           >
-            <button
-              type="button"
-              onClick={() => handleSetViewMode("column")}
-              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                viewMode === "column"
-                  ? "bg-app-bg text-main ring-1 ring-border-divider"
-                  : "text-sub hover:text-main"
-              }`}
-            >
-              <SquaresFour
-                size={14}
-                weight={viewMode === "column" ? "fill" : "regular"}
-                className={viewMode === "column" ? "text-primary-cyan" : ""}
-              />
-              <span>Cards</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSetViewMode("list")}
-              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                viewMode === "list"
-                  ? "bg-app-bg text-main ring-1 ring-border-divider"
-                  : "text-sub hover:text-main"
-              }`}
-            >
-              <ListBullets
-                size={14}
-                weight={viewMode === "list" ? "bold" : "regular"}
-                className={viewMode === "list" ? "text-primary-cyan" : ""}
-              />
-              <span>Table</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSetViewMode("calendar")}
-              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                viewMode === "calendar"
-                  ? "bg-app-bg text-main ring-1 ring-border-divider"
-                  : "text-sub hover:text-main"
-              }`}
-            >
-              <CalendarBlank
-                size={14}
-                weight={viewMode === "calendar" ? "fill" : "regular"}
-                className={viewMode === "calendar" ? "text-primary-cyan" : ""}
-              />
-              <span>Calendar</span>
-            </button>
+            {[
+              { id: "column", label: "Cards", icon: SquaresFour },
+              { id: "list", label: "Table", icon: ListBullets },
+              { id: "calendar", label: "Calendar", icon: CalendarBlank },
+            ].map(({ id, label, icon: Icon }) => {
+              const active = viewMode === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => handleSetViewMode(id)}
+                  className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors ${
+                    active
+                      ? "border border-white/[0.1] bg-white/[0.08] text-main shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)]"
+                      : "text-sub hover:text-main"
+                  }`}
+                >
+                  <Icon
+                    size={13}
+                    weight={active ? "fill" : "regular"}
+                    className={active ? "text-primary-cyan" : ""}
+                  />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
           </div>
 
           <button
             type="button"
             onClick={() => fetchBookings(false)}
             title="Refresh Bookings"
-            className={`grid size-9 cursor-pointer place-items-center rounded-lg border border-border-divider bg-card-panel text-sub transition-colors hover:border-primary-cyan/40 hover:text-primary-cyan ${FOCUS}`}
+            className={`grid size-8.5 cursor-pointer place-items-center rounded-xl border border-white/[0.08] bg-[#0b0e17] text-sub transition-all hover:border-white/[0.16] hover:text-main active:scale-95 ${FOCUS}`}
           >
-            <ArrowsClockwise size={15} className={loading ? "animate-spin text-primary-cyan" : ""} />
+            <ArrowsClockwise
+              size={15}
+              className={loading ? "animate-spin text-primary-cyan" : ""}
+            />
           </button>
 
           <button
             type="button"
             onClick={() => navigate("/booking/new")}
-            className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-primary-cyan px-3.5 text-xs font-bold text-app-bg transition-all hover:brightness-110 ${FOCUS}`}
+            className={`flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3.5 font-mono text-xs font-bold text-[#05070E] transition-all hover:bg-white/90 active:scale-[0.98] ${FOCUS}`}
           >
             <Plus size={14} weight="bold" /> New Booking
           </button>
         </div>
       </div>
 
-      {/* KPI Summary Strip */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="flex items-center justify-between rounded-xl border border-border-divider bg-card-panel p-3.5">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-wider text-sub">Total Bookings</p>
-            <p className="mt-1 font-mono text-xl font-bold tabular-nums text-main">{kpiStats.total}</p>
-          </div>
-          <div className="grid size-9 place-items-center rounded-lg border border-primary-cyan/20 bg-primary-cyan/10 text-primary-cyan">
-            <Calendar size={18} weight="duotone" />
-          </div>
+      {/* Vercel 1px Hairline KPI Summary Ledger */}
+      <section
+        aria-label="Booking metrics"
+        className="grid grid-cols-2 divide-x divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b0e17] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] lg:grid-cols-4 lg:divide-y-0"
+      >
+        <div className="p-4">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-sub">
+            Total Records
+          </span>
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-main">
+            {kpiStats.total}
+          </p>
         </div>
 
-        <div className="flex items-center justify-between rounded-xl border border-border-divider bg-card-panel p-3.5">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-wider text-sub">Confirmed</p>
-            <p className="mt-1 font-mono text-xl font-bold tabular-nums text-available">{kpiStats.activeCount}</p>
-          </div>
-          <div className="grid size-9 place-items-center rounded-lg border border-available/20 bg-available/10 text-available">
-            <CheckCircle size={18} weight="duotone" />
-          </div>
+        <div className="p-4">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-sub">
+            Active &amp; Confirmed
+          </span>
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-available">
+            {kpiStats.activeCount}
+          </p>
         </div>
 
         <button
           type="button"
           onClick={() => setActiveTab("pending_whatsapp")}
-          className={`flex cursor-pointer items-center justify-between rounded-xl border p-3.5 text-left transition-colors ${
+          className={`cursor-pointer p-4 text-left transition-colors ${
             kpiStats.pendingCount > 0
-              ? "border-warning/50 bg-warning/10"
-              : "border-border-divider bg-card-panel hover:border-sub/50"
+              ? "bg-amber-400/[0.05] hover:bg-amber-400/[0.08]"
+              : "hover:bg-white/[0.02]"
           }`}
         >
-          <div>
-            <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-warning">
-              Pending WhatsApp
-              {kpiStats.pendingCount > 0 && (
-                <span className="size-1.5 rounded-full bg-warning animate-pulse" />
-              )}
-            </p>
-            <p className="mt-1 font-mono text-xl font-bold tabular-nums text-warning">{kpiStats.pendingCount}</p>
-          </div>
-          <div className="grid size-9 place-items-center rounded-lg border border-warning/30 bg-warning/15 text-warning">
-            <WhatsappLogo size={18} weight="fill" />
-          </div>
+          <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-amber-300">
+            Pending WhatsApp
+            {kpiStats.pendingCount > 0 && (
+              <span className="size-1.5 rounded-full bg-amber-400 animate-ping" />
+            )}
+          </span>
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-amber-300">
+            {kpiStats.pendingCount}
+          </p>
         </button>
 
-        <div className="flex items-center justify-between rounded-xl border border-border-divider bg-card-panel p-3.5">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-wider text-sub">Revenue</p>
-            <p className="mt-1 font-mono text-xl font-bold tabular-nums text-available">
-              {formatINR(kpiStats.confirmedRevenue)}
-            </p>
-          </div>
-          <div className="grid size-9 place-items-center rounded-lg border border-available/20 bg-available/10 text-available">
-            <CurrencyInr size={18} weight="bold" />
-          </div>
+        <div className="p-4">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-sub">
+            Confirmed Revenue
+          </span>
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-400">
+            {formatINR(kpiStats.confirmedRevenue)}
+          </p>
         </div>
-      </div>
+      </section>
 
       {/* Filter Tabs + Search & Station/Date Bar */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-card-panel p-3 rounded-2xl border border-border-divider">
+      <div className="flex flex-col justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#0b0e17] p-3 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] xl:flex-row xl:items-center">
         {/* Status Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-1 overflow-x-auto rounded-xl border border-white/[0.07] bg-[#070910] p-1 no-scrollbar">
           {TABS.map((tab) => {
             const count =
               tab.id === "active"
-                ? bookings.filter((b) => b.status === "confirmed" || b.status === "checked_in").length
+                ? bookings.filter(
+                    (b) => b.status === "confirmed" || b.status === "checked_in"
+                  ).length
                 : tab.id === "pending_whatsapp"
                 ? bookings.filter((b) => b.status === "pending").length
                 : tab.id === "refunded"
@@ -752,6 +748,7 @@ export default function BookingsPage({ isStaff = false }) {
                   ).length;
 
             const isPendingTab = tab.id === "pending_whatsapp";
+            const active = activeTab === tab.id;
 
             return (
               <button
@@ -764,20 +761,20 @@ export default function BookingsPage({ isStaff = false }) {
                     setSearchParams(searchParams, { replace: true });
                   }
                 }}
-                className={`cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all shrink-0 flex items-center gap-1.5 ${
-                  activeTab === tab.id
+                className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 font-mono text-[11px] font-semibold transition-all ${
+                  active
                     ? isPendingTab
-                      ? "bg-amber-400/15 text-amber-400 font-bold border border-amber-400/40"
-                      : "bg-primary-cyan/15 text-primary-cyan font-bold border border-primary-cyan/30"
+                      ? "bg-amber-400/20 text-amber-300 font-bold"
+                      : "border border-white/[0.1] bg-white/[0.08] text-main font-bold"
                     : "text-sub hover:text-main"
                 }`}
               >
                 <span>{tab.label}</span>
                 <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                  className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] ${
                     isPendingTab && count > 0
-                      ? "bg-amber-400 text-slate-950 font-bold"
-                      : "bg-app-bg opacity-80"
+                      ? "bg-amber-400 text-[#05070E] font-bold"
+                      : "bg-white/[0.06] text-sub"
                   }`}
                 >
                   {count}
@@ -948,7 +945,11 @@ export default function BookingsPage({ isStaff = false }) {
           </div>
         </div>
       ) : loading ? (
-        <Loader variant="skeleton-table" lines={4} text="Loading reservations..." />
+        viewMode === "column" ? (
+          <Loader variant="skeleton-card" lines={6} text="Loading reservations..." />
+        ) : (
+          <Loader variant="skeleton-table" lines={5} text="Loading reservations..." />
+        )
       ) : filteredBookings.length === 0 ? (
         <div className="flex flex-col items-center justify-center p-12 text-center rounded-2xl border border-dashed border-border-divider bg-card-panel/30 space-y-3">
           <BookmarkSimple size={28} className="text-sub" />

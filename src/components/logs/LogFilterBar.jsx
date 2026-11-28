@@ -1,5 +1,5 @@
 // src/components/logs/LogFilterBar.jsx
-import React, { useId } from "react";
+import { useId } from "react";
 import {
   MagnifyingGlass,
   X,
@@ -29,7 +29,7 @@ const SCREEN_OPTIONS = [
 ];
 
 const COMPACT_SELECT =
-  "h-9 w-full appearance-none cursor-pointer rounded-xl border border-border-divider bg-app-bg px-3 pr-8 text-xs font-semibold text-main transition-colors duration-150 focus:outline-none focus:border-primary-cyan";
+  "h-9 w-full appearance-none cursor-pointer rounded-xl border border-white/[0.08] bg-[#070910] px-3 pr-8 text-xs font-semibold text-main transition-colors duration-150 focus:outline-none focus:border-white/[0.2]";
 
 const todayISO = () => new Date().toISOString().split("T")[0];
 
@@ -63,7 +63,7 @@ export default function LogFilterBar({
   const monthSelectId = useId();
 
   return (
-    <div className="space-y-4 rounded-2xl border border-border-divider/80 bg-card-panel/90 p-4 shadow-lg backdrop-blur-xl sm:p-5">
+    <div className="space-y-3.5 rounded-2xl border border-white/[0.08] bg-[#0b0e17] p-4 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] sm:p-5">
       {/* ========================================================= */}
       {/* MOBILE UI (UNTOUCHED & KEPT EXACTLY AS-IS)                */}
       {/* ========================================================= */}

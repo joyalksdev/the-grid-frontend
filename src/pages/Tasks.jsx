@@ -1,7 +1,7 @@
 // src/pages/Tasks.jsx
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { motion } from "framer-motion";
 import {
-  User,
   Clock,
   Check,
   CheckCircle,
@@ -20,10 +20,10 @@ const FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan";
 
 const PRIORITY_STYLES = {
-  urgent: "border-occupied/30 bg-occupied/10 text-occupied",
-  high: "border-warning/30 bg-warning/10 text-warning",
-  medium: "border-border-divider bg-app-bg text-sub",
-  low: "border-border-divider/70 bg-app-bg/60 text-sub/80",
+  urgent: "border-occupied/30 bg-occupied/12 text-occupied",
+  high: "border-amber-400/30 bg-amber-400/12 text-amber-300",
+  medium: "border-white/[0.08] bg-[#070910] text-sub",
+  low: "border-white/[0.06] bg-[#070910]/60 text-sub/80",
 };
 
 function formatSchedule(iso) {
@@ -46,8 +46,8 @@ export default function Tasks() {
   const { user } = useAuth();
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [typeFilter, setTypeFilter] = useState("all"); // "all" | "daily" | "regular" | "scheduled"
-  const [scopeFilter, setScopeFilter] = useState("all"); // "all" | "mine" | "pending"
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [scopeFilter, setScopeFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
 
   const fetchTasks = useCallback(async (silent = false) => {
@@ -55,7 +55,7 @@ export default function Tasks() {
     try {
       const data = await taskService.getTasks();
       setTasks(Array.isArray(data) ? data : []);
-    } catch (error) {
+    } catch {
       if (!silent) notify.error("Failed to load tasks");
     } finally {
       if (!silent) setLoading(false);
@@ -63,17 +63,32 @@ export default function Tasks() {
   }, []);
 
   useEffect(() => {
-    fetchTasks();
+    let active = true;
+    taskService
+      .getTasks()
+      .then((data) => {
+        if (active) setTasks(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        if (active) notify.error("Failed to load tasks");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
     const handleTaskCreated = (newTask) => {
       setTasks((prev) => {
         const exists = prev.some((t) => t._id === newTask._id);
-        return exists ? prev.map((t) => (t._id === newTask._id ? newTask : t)) : [newTask, ...prev];
+        return exists
+          ? prev.map((t) => (t._id === newTask._id ? newTask : t))
+          : [newTask, ...prev];
       });
     };
 
     const handleTaskUpdated = (updatedTask) => {
-      setTasks((prev) => prev.map((t) => (t._id === updatedTask._id ? updatedTask : t)));
+      setTasks((prev) =>
+        prev.map((t) => (t._id === updatedTask._id ? updatedTask : t))
+      );
     };
 
     const handleTaskDeleted = ({ id }) => {
@@ -91,6 +106,7 @@ export default function Tasks() {
     socket.on("tasks_rolled_over", handleRollover);
 
     return () => {
+      active = false;
       socket.off("task_created", handleTaskCreated);
       socket.off("task_status_changed", handleTaskUpdated);
       socket.off("task_updated", handleTaskUpdated);
@@ -100,12 +116,15 @@ export default function Tasks() {
   }, [fetchTasks]);
 
   const handleToggleStatus = async (task) => {
-    const isCompleted = task.status === "completed" || task.status === "verified";
+    const isCompleted =
+      task.status === "completed" || task.status === "verified";
     const newStatus = isCompleted ? "pending" : "completed";
     try {
       await taskService.updateTaskStatus(task._id, newStatus);
-      notify.success(newStatus === "completed" ? "Task marked complete" : "Task reopened");
-    } catch (error) {
+      notify.success(
+        newStatus === "completed" ? "Task marked complete" : "Task reopened"
+      );
+    } catch {
       notify.error("Failed to update task status");
     }
   };
@@ -119,7 +138,8 @@ export default function Tasks() {
         const tType = t.taskType || "daily";
         if (typeFilter !== "all" && tType !== typeFilter) return false;
 
-        const isCompleted = t.status === "completed" || t.status === "verified";
+        const isCompleted =
+          t.status === "completed" || t.status === "verified";
         if (scopeFilter === "pending" && isCompleted) return false;
 
         if (scopeFilter === "mine" && myId) {
@@ -136,9 +156,10 @@ export default function Tasks() {
         return true;
       })
       .sort((a, b) => {
-        // Keep pending tasks above completed tasks, then urgent first
-        const aDone = a.status === "completed" || a.status === "verified" ? 1 : 0;
-        const bDone = b.status === "completed" || b.status === "verified" ? 1 : 0;
+        const aDone =
+          a.status === "completed" || a.status === "verified" ? 1 : 0;
+        const bDone =
+          b.status === "completed" || b.status === "verified" ? 1 : 0;
         if (aDone !== bDone) return aDone - bDone;
 
         const pRank = { urgent: 0, high: 1, medium: 2, low: 3 };
@@ -152,14 +173,15 @@ export default function Tasks() {
     (t) => t.status === "completed" || t.status === "verified"
   ).length;
   const totalCount = tasks.length;
-  const progressPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+  const progressPercent =
+    totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
   return (
-    <div className="space-y-5 font-body text-main">
+    <div className="space-y-5 font-body text-main sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 border-b border-border-divider pb-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3.5 border-b border-white/[0.07] pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-main">
+          <h1 className="font-heading text-xl font-bold tracking-tight text-main sm:text-2xl">
             Tasks
           </h1>
           <p className="mt-0.5 text-xs text-sub">
@@ -167,16 +189,18 @@ export default function Tasks() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3.5 rounded-xl border border-border-divider bg-card-panel px-4 py-2.5">
-          <div className="text-right">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-sub">Progress</p>
-            <p className="font-mono text-xs font-bold tabular-nums text-main">
-              {completedCount} / {totalCount} Done ({progressPercent}%)
+        <div className="flex items-center gap-3.5 rounded-2xl border border-white/[0.08] bg-[#0b0e17] px-4 py-2.5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]">
+          <div className="text-right font-mono">
+            <p className="text-[10px] uppercase tracking-wider text-sub">
+              Progress
+            </p>
+            <p className="text-xs font-bold tabular-nums text-main">
+              {completedCount} / {totalCount} ({progressPercent}%)
             </p>
           </div>
-          <div className="h-1.5 w-24 overflow-hidden rounded-full bg-app-bg">
+          <div className="h-1.5 w-24 overflow-hidden rounded-full bg-white/[0.06]">
             <div
-              className="h-full rounded-full bg-primary-cyan transition-all duration-300"
+              className="h-full rounded-full bg-emerald-400 transition-all duration-300"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
@@ -185,14 +209,15 @@ export default function Tasks() {
 
       {/* Filters Toolbar */}
       <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-        {/* Category Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto rounded-xl border border-border-divider bg-card-panel p-1 no-scrollbar">
+        {/* iOS Segmented Category Tabs */}
+        <div className="flex items-center gap-0.5 overflow-x-auto rounded-xl border border-white/[0.08] bg-[#090c14] p-1 no-scrollbar">
           {[
             { id: "all", label: "All", count: tasks.length },
             {
               id: "daily",
               label: "Daily",
-              count: tasks.filter((t) => (t.taskType || "daily") === "daily").length,
+              count: tasks.filter((t) => (t.taskType || "daily") === "daily")
+                .length,
             },
             {
               id: "regular",
@@ -211,15 +236,20 @@ export default function Tasks() {
                 key={tab.id}
                 type="button"
                 onClick={() => setTypeFilter(tab.id)}
-                className={`flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors ${FOCUS} ${
-                  active
-                    ? "bg-app-bg text-main ring-1 ring-border-divider"
-                    : "text-sub hover:text-main"
+                className={`relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 font-mono text-[11px] font-semibold transition-colors ${
+                  active ? "text-main" : "text-sub hover:text-main"
                 }`}
               >
-                <span>{tab.label}</span>
+                {active && (
+                  <motion.span
+                    layoutId="staffTaskTypeSegment"
+                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                    className="absolute inset-0 rounded-lg border border-white/[0.1] bg-white/[0.08]"
+                  />
+                )}
+                <span className="relative z-10">{tab.label}</span>
                 <span
-                  className={`font-mono text-[10px] ${
+                  className={`relative z-10 text-[10px] ${
                     active ? "font-bold text-primary-cyan" : "text-sub"
                   }`}
                 >
@@ -242,7 +272,7 @@ export default function Tasks() {
               placeholder="Search tasks..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className={`h-9 w-full rounded-xl border border-border-divider bg-card-panel pl-9 pr-8 text-base text-main placeholder:text-sub/60 focus:border-primary-cyan focus:outline-none sm:text-xs ${FOCUS}`}
+              className={`h-9 w-full rounded-xl border border-white/[0.08] bg-[#0b0e17] pl-9 pr-8 text-xs text-main placeholder:text-sub/60 focus:border-white/[0.2] focus:outline-none ${FOCUS}`}
             />
             {searchQuery && (
               <button
@@ -256,19 +286,19 @@ export default function Tasks() {
             )}
           </div>
 
-          <div className="grid grid-cols-3 gap-1 rounded-xl border border-border-divider bg-card-panel p-1">
+          <div className="inline-flex items-center gap-0.5 rounded-xl border border-white/[0.08] bg-[#090c14] p-1">
             {[
               { id: "all", label: "All" },
-              { id: "mine", label: "Assigned to Me" },
-              { id: "pending", label: "Pending Only" },
+              { id: "mine", label: "Mine" },
+              { id: "pending", label: "Pending" },
             ].map((s) => (
               <button
                 key={s.id}
                 type="button"
                 onClick={() => setScopeFilter(s.id)}
-                className={`h-7 cursor-pointer rounded-lg px-2.5 text-[11px] font-semibold transition-colors ${FOCUS} ${
+                className={`cursor-pointer rounded-lg px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors ${
                   scopeFilter === s.id
-                    ? "bg-app-bg text-main ring-1 ring-border-divider"
+                    ? "border border-white/[0.1] bg-white/[0.08] text-main"
                     : "text-sub hover:text-main"
                 }`}
               >
@@ -281,13 +311,13 @@ export default function Tasks() {
 
       {/* Task List */}
       {loading ? (
-        <Loader variant="skeleton-table" lines={4} text="Loading tasks..." />
+        <Loader variant="skeleton-table" lines={5} text="Loading tasks..." />
       ) : filteredTasks.length === 0 ? (
-        <div className="flex flex-col items-center justify-center space-y-2 rounded-xl border border-dashed border-border-divider bg-card-panel/30 p-12 text-center">
-          <div className="grid size-10 place-items-center rounded-xl border border-border-divider bg-app-bg text-sub">
-            <CheckCircle size={20} />
-          </div>
-          <h3 className="font-heading text-sm font-bold text-main">No tasks in this view</h3>
+        <div className="flex flex-col items-center justify-center space-y-2 rounded-2xl border border-dashed border-white/[0.08] bg-[#0b0e17] p-12 text-center">
+          <CheckCircle size={22} className="text-sub" />
+          <h3 className="text-sm font-semibold text-main">
+            No tasks in this view
+          </h3>
           <p className="max-w-xs text-xs text-sub">
             {scopeFilter !== "all" || typeFilter !== "all" || searchQuery
               ? "Try switching filters or clearing your search."
@@ -295,15 +325,18 @@ export default function Tasks() {
           </p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-border-divider bg-card-panel divide-y divide-border-divider/70">
+        <div className="divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b0e17] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]">
           {filteredTasks.map((task) => {
-            const isCompleted = task.status === "completed" || task.status === "verified";
+            const isCompleted =
+              task.status === "completed" || task.status === "verified";
             const tType = task.taskType || "daily";
             const typeInfo = TASK_TYPES[tType] || TASK_TYPES.daily;
-            const TypeIcon = typeInfo.icon;
-            const isUrgent = !isCompleted && (task.priority === "urgent" || task.priority === "high");
-            const assigneeName = task.assignedTo?.name || task.assignedTo?.username;
-            const completedByName = task.completedBy?.name || task.completedBy?.username;
+            const assigneeHandle = task.assignedTo?.username
+              ? `@${task.assignedTo.username}`
+              : task.assignedTo?.name;
+            const completedByHandle = task.completedBy?.username
+              ? `@${task.completedBy.username}`
+              : task.completedBy?.name;
 
             return (
               <div
@@ -311,10 +344,8 @@ export default function Tasks() {
                 onClick={() => handleToggleStatus(task)}
                 className={`group flex cursor-pointer items-start justify-between gap-4 p-4 transition-colors ${
                   isCompleted
-                    ? "bg-app-bg/30 hover:bg-app-bg/50"
-                    : isUrgent && task.priority === "urgent"
-                    ? "bg-occupied/[0.03] hover:bg-occupied/[0.06]"
-                    : "hover:bg-app-bg/40"
+                    ? "bg-[#070910]/60 hover:bg-[#070910]"
+                    : "hover:bg-white/[0.02]"
                 }`}
               >
                 <div className="flex min-w-0 flex-1 items-start gap-3.5">
@@ -327,8 +358,8 @@ export default function Tasks() {
                     aria-label={isCompleted ? "Mark incomplete" : "Mark complete"}
                     className={`mt-0.5 grid size-5 shrink-0 cursor-pointer place-items-center rounded-md border transition-all duration-150 ${FOCUS} ${
                       isCompleted
-                        ? "border-available bg-available text-app-bg"
-                        : "border-border-divider bg-app-bg text-transparent group-hover:border-primary-cyan"
+                        ? "border-emerald-400 bg-emerald-400 text-[#05070E]"
+                        : "border-white/[0.15] bg-[#070910] text-transparent group-hover:border-primary-cyan"
                     }`}
                   >
                     <Check size={12} weight="bold" />
@@ -345,7 +376,7 @@ export default function Tasks() {
                       </h4>
 
                       {task.isOverdue && !isCompleted && (
-                        <span className="inline-flex items-center gap-1 rounded border border-occupied/40 bg-occupied/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-occupied">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-occupied/15 px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-occupied">
                           <WarningCircle size={10} weight="fill" /> Overdue
                         </span>
                       )}
@@ -361,37 +392,36 @@ export default function Tasks() {
                       </p>
                     )}
 
-                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1 font-mono text-[10px]">
                       <span
-                        className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider ${typeInfo.chip}`}
+                        className={`rounded-full border px-2 py-0.2 font-semibold ${typeInfo.chip}`}
                       >
-                        <TypeIcon size={11} weight="bold" />
                         {typeInfo.label}
                       </span>
 
                       <span
-                        className={`rounded border px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider ${
-                          PRIORITY_STYLES[task.priority] || PRIORITY_STYLES.medium
+                        className={`rounded-full border px-2 py-0.2 font-semibold uppercase ${
+                          PRIORITY_STYLES[task.priority] ||
+                          PRIORITY_STYLES.medium
                         }`}
                       >
                         {task.priority || "medium"}
                       </span>
 
-                      <span className="inline-flex items-center gap-1 rounded border border-border-divider bg-app-bg px-1.5 py-0.5 font-mono text-[10px] text-sub">
-                        <User size={10} className="text-primary-cyan" />
-                        {assigneeName || "All Staff"}
+                      <span className="rounded-full border border-white/[0.08] bg-[#070910] px-2 py-0.2 text-sub">
+                        {assigneeHandle || "All Staff"}
                       </span>
 
                       {task.scheduledFor && (
-                        <span className="inline-flex items-center gap-1 rounded border border-border-divider bg-app-bg px-1.5 py-0.5 font-mono text-[10px] text-sub">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-[#070910] px-2 py-0.2 text-sub">
                           <Clock size={10} />
                           {formatSchedule(task.scheduledFor)}
                         </span>
                       )}
 
-                      {isCompleted && completedByName && (
-                        <span className="font-mono text-[10px] text-available">
-                          ✓ Completed by {completedByName}
+                      {isCompleted && completedByHandle && (
+                        <span className="text-emerald-400">
+                          ✓ by {completedByHandle}
                         </span>
                       )}
                     </div>
@@ -404,10 +434,10 @@ export default function Tasks() {
                     e.stopPropagation();
                     handleToggleStatus(task);
                   }}
-                  className={`h-8 shrink-0 cursor-pointer rounded-lg border px-3 text-xs font-semibold transition-colors ${FOCUS} ${
+                  className={`h-8 shrink-0 cursor-pointer rounded-lg border px-3 font-mono text-xs font-semibold transition-colors ${FOCUS} ${
                     isCompleted
-                      ? "border-border-divider bg-app-bg text-sub hover:text-main"
-                      : "border-available/30 bg-available/10 text-available hover:bg-available/20"
+                      ? "border-white/[0.08] bg-[#070910] text-sub hover:text-main"
+                      : "border-emerald-400/30 bg-emerald-400/12 text-emerald-300 hover:bg-emerald-400/20"
                   }`}
                 >
                   {isCompleted ? "Reopen" : "Complete"}

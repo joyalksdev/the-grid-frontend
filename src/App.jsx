@@ -1,5 +1,5 @@
 // src/App.jsx
-import React from "react";
+import { lazy, Suspense } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { AuthProvider, useAuth } from "./context/AuthContext";
@@ -13,41 +13,43 @@ import ImportantNotificationModal from "./components/notifications/ImportantNoti
 
 import RootLayout from "./components/layout/RootLayout";
 import AdminLayout from "./components/layout/AdminLayout";
-
-import Dashboard from "./pages/Dashboard";
-import Pricing from "./pages/Pricing";
-import Profile from "./pages/Profile";
-import Auth from "./pages/Auth";
-import OnboardingPage from "./pages/OnboardingPage";
-import UserManagementPage from "./pages/admin/UserManagementPage";
-import UserRequestsPage from "./pages/admin/UserRequestsPage";
-import Logs from "./pages/Logs";
 import Loader from "./components/ui/Loader";
-import AdminDashboard from './pages/admin/AdminDashboard';
-import Tasks from "./pages/Tasks";
-import Hardware from "./pages/Hardware";
-import TaskManager from "./pages/admin/TaskManager";
-import ResetPassword from "./pages/ResetPassword";
-import DailyReport from "./pages/DailyReport";
-import PricingManagerPage from "./pages/admin/PricingManagerPage";
-import GamesManagement from "./pages/admin/GamesManagement";
-import BookingsPage from "./pages/admin/BookingsPage";
-import CreateBookingPage from "./pages/admin/CreateBookingPage";
-import NotificationsPage from "./pages/admin/NotificationsPage";
+
+// Lazy-loaded Route Pages for Fast Bundle Splitting
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Pricing = lazy(() => import("./pages/Pricing"));
+const Profile = lazy(() => import("./pages/Profile"));
+const Auth = lazy(() => import("./pages/Auth"));
+const OnboardingPage = lazy(() => import("./pages/OnboardingPage"));
+const UserManagementPage = lazy(() => import("./pages/admin/UserManagementPage"));
+const UserRequestsPage = lazy(() => import("./pages/admin/UserRequestsPage"));
+const Logs = lazy(() => import("./pages/Logs"));
+const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
+const Tasks = lazy(() => import("./pages/Tasks"));
+const Hardware = lazy(() => import("./pages/Hardware"));
+const TaskManager = lazy(() => import("./pages/admin/TaskManager"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const DailyReport = lazy(() => import("./pages/DailyReport"));
+const PricingManagerPage = lazy(() => import("./pages/admin/PricingManagerPage"));
+const GamesManagement = lazy(() => import("./pages/admin/GamesManagement"));
+const BookingsPage = lazy(() => import("./pages/admin/BookingsPage"));
+const CreateBookingPage = lazy(() => import("./pages/admin/CreateBookingPage"));
+const NotificationsPage = lazy(() => import("./pages/admin/NotificationsPage"));
 
 function FullScreenLoader() {
   return (
-    <div className="relative min-h-dvh flex flex-col items-center justify-center bg-app-bg text-main overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_70%,transparent_100%)]"
-      />
-      <div className="relative z-10 flex flex-col items-center backdrop-blur-sm p-8 rounded-2xl border border-border-divider/50 shadow-2xl">
-        <p className="font-mono text-xs font-bold text-primary-cyan uppercase tracking-widest animate-pulse">
-          Authentication
-        </p>
-        <Loader variant="spinner" text="processing" />
+    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-app-bg text-main">
+      <div className="relative z-10 flex flex-col items-center rounded-2xl border border-white/[0.08] bg-[#0b0e17] p-8 shadow-2xl">
+        <Loader variant="spinner" text="Authenticating..." />
       </div>
+    </div>
+  );
+}
+
+function PageFallback() {
+  return (
+    <div className="py-2">
+      <Loader variant="skeleton-table" lines={5} text="Loading workspace view..." />
     </div>
   );
 }
@@ -55,53 +57,291 @@ function FullScreenLoader() {
 function AuthenticatedAuthRoute() {
   const { isAuthenticated, loading } = useAuth();
   if (loading) return <FullScreenLoader />;
-  return isAuthenticated ? <Navigate to="/" replace /> : <Auth />;
+  return isAuthenticated ? (
+    <Navigate to="/" replace />
+  ) : (
+    <Suspense fallback={<FullScreenLoader />}>
+      <Auth />
+    </Suspense>
+  );
 }
 
-// Router switcher wrapper component
 function MainAppRoutes() {
   const { user } = useAuth();
   const isAdminOrOwner = ["admin", "owner"].includes(user?.role);
 
-  // If Admin or Owner, load pure AdminLayout with Sidebar only
   if (isAdminOrOwner) {
     return (
       <Routes>
         <Route element={<AdminLayout />}>
-          <Route index element={<AdminDashboard />} />
-          <Route path="/screens" element={<Dashboard />} />
-          <Route path="/settings/users" element={<UserManagementPage />} />
-          <Route path="/settings/requests" element={<UserRequestsPage />} />
-          <Route path="/logs" element={<Logs />} />
-          <Route path="/games" element={<GamesManagement />} />
-          <Route path="/booking" element={<BookingsPage />} />
-          <Route path="/booking/new" element={<CreateBookingPage />} />
-          <Route path="/notifications" element={<NotificationsPage />} />
-          <Route path="/tasks" element={<TaskManager />} />
-          <Route path="/hardware" element={<Hardware />} />
-          <Route path="/logs/revenue" element={<DailyReport />} />
-          <Route path="/pricing" element={<PricingManagerPage />} />
-          <Route path="/profile" element={<Profile />} />
+          <Route
+            index
+            element={
+              <Suspense
+                fallback={
+                  <Loader
+                    variant="skeleton-dashboard"
+                    text="Syncing telemetry..."
+                  />
+                }
+              >
+                <AdminDashboard />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/screens"
+            element={
+              <Suspense
+                fallback={
+                  <Loader variant="skeleton-card" lines={6} text="Loading stations..." />
+                }
+              >
+                <Dashboard />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/settings/users"
+            element={
+              <Suspense fallback={<PageFallback />}>
+                <UserManagementPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/settings/requests"
+            element={
+              <Suspense fallback={<PageFallback />}>
+                <UserRequestsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/logs"
+            element={
+              <Suspense fallback={<PageFallback />}>
+                <Logs />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/games"
+            element={
+              <Suspense
+                fallback={
+                  <Loader variant="skeleton-card" lines={6} text="Loading catalog..." />
+                }
+              >
+                <GamesManagement />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/booking"
+            element={
+              <Suspense fallback={<PageFallback />}>
+                <BookingsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/booking/new"
+            element={
+              <Suspense
+                fallback={
+                  <Loader variant="skeleton-form" lines={3} text="Loading booking form..." />
+                }
+              >
+                <CreateBookingPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <Suspense fallback={<PageFallback />}>
+                <NotificationsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/tasks"
+            element={
+              <Suspense
+                fallback={
+                  <Loader variant="skeleton-card" lines={3} text="Loading task board..." />
+                }
+              >
+                <TaskManager />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/hardware"
+            element={
+              <Suspense
+                fallback={
+                  <Loader variant="skeleton-card" lines={3} text="Loading hardware..." />
+                }
+              >
+                <Hardware />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/logs/revenue"
+            element={
+              <Suspense
+                fallback={
+                  <Loader variant="skeleton-card" lines={2} text="Loading report..." />
+                }
+              >
+                <DailyReport />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/pricing"
+            element={
+              <Suspense
+                fallback={
+                  <Loader variant="skeleton-form" lines={3} text="Loading pricing matrix..." />
+                }
+              >
+                <PricingManagerPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <Suspense
+                fallback={
+                  <Loader variant="skeleton-form" lines={2} text="Loading profile..." />
+                }
+              >
+                <Profile />
+              </Suspense>
+            }
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
     );
   }
 
-  // If Staff / Operator, load pure RootLayout with Navbar only
   return (
     <Routes>
       <Route element={<RootLayout />}>
-        <Route index element={<Dashboard />} />
-        <Route path="/logs" element={<Logs />} />
-        <Route path="/logs/revenue" element={<DailyReport />} />
-        <Route path="/booking" element={<BookingsPage />} />
-        <Route path="/booking/new" element={<CreateBookingPage />} />
-        <Route path="/games" element={<GamesManagement />} />
-        <Route path="/pricing" element={<Pricing />} />
-        <Route path="/tasks" element={<Tasks />} />
-        <Route path="/hardware" element={<Hardware />} />
-        <Route path="/profile" element={<Profile />} />
+        <Route
+          index
+          element={
+            <Suspense
+              fallback={
+                <Loader variant="skeleton-card" lines={6} text="Loading stations..." />
+              }
+            >
+              <Dashboard />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/logs"
+          element={
+            <Suspense fallback={<PageFallback />}>
+              <Logs />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/logs/revenue"
+          element={
+            <Suspense
+              fallback={
+                <Loader variant="skeleton-card" lines={2} text="Loading report..." />
+              }
+            >
+              <DailyReport />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/booking"
+          element={
+            <Suspense fallback={<PageFallback />}>
+              <BookingsPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/booking/new"
+          element={
+            <Suspense
+              fallback={
+                <Loader variant="skeleton-form" lines={3} text="Loading booking form..." />
+              }
+            >
+              <CreateBookingPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/games"
+          element={
+            <Suspense
+              fallback={
+                <Loader variant="skeleton-card" lines={6} text="Loading catalog..." />
+              }
+            >
+              <GamesManagement />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/pricing"
+          element={
+            <Suspense
+              fallback={
+                <Loader variant="skeleton-card" lines={4} text="Loading rates..." />
+              }
+            >
+              <Pricing />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/tasks"
+          element={
+            <Suspense fallback={<PageFallback />}>
+              <Tasks />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/hardware"
+          element={
+            <Suspense
+              fallback={
+                <Loader variant="skeleton-card" lines={3} text="Loading hardware..." />
+              }
+            >
+              <Hardware />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <Suspense
+              fallback={
+                <Loader variant="skeleton-form" lines={2} text="Loading profile..." />
+              }
+            >
+              <Profile />
+            </Suspense>
+          }
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
@@ -113,12 +353,24 @@ export default function App() {
     <AuthProvider>
       <Router>
         <Routes>
-          {/* Public Auth & Onboarding Routes */}
           <Route path="/auth" element={<AuthenticatedAuthRoute />} />
-          <Route path="/onboard" element={<OnboardingPage />} />
-          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route
+            path="/onboard"
+            element={
+              <Suspense fallback={<FullScreenLoader />}>
+                <OnboardingPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/reset-password"
+            element={
+              <Suspense fallback={<FullScreenLoader />}>
+                <ResetPassword />
+              </Suspense>
+            }
+          />
 
-          {/* Protected Main Routes */}
           <Route element={<ProtectedRoute />}>
             <Route
               path="/*"
@@ -149,25 +401,24 @@ export default function App() {
         toastOptions={{
           duration: 4000,
           style: {
-            background: "rgba(18, 20, 26, 0.7)",
+            background: "rgba(11, 14, 23, 0.85)",
             backdropFilter: "blur(20px) saturate(180%)",
             WebkitBackdropFilter: "blur(20px) saturate(180%)",
-            border: "1px solid rgba(255, 255, 255, 0.06)",
+            border: "1px solid rgba(255, 255, 255, 0.08)",
             color: "#F8FAFC",
-            fontFamily: '"Rajdhani", monospace',
-            letterSpacing: "0.06em",
-            textTransform: "uppercase",
+            fontFamily: '"JetBrains Mono", monospace',
+            letterSpacing: "0.02em",
             fontSize: "12px",
-            fontWeight: "700",
-            padding: "10px 18px 10px 14px",
-            borderRadius: "18px",
-            boxShadow: "0 10px 40px rgba(0, 0, 0, 0.25)",
+            fontWeight: "600",
+            padding: "10px 16px",
+            borderRadius: "14px",
+            boxShadow: "0 12px 36px rgba(0, 0, 0, 0.45)",
           },
           success: {
-            iconTheme: { primary: "#00F5D4", secondary: "#12141A" },
+            iconTheme: { primary: "#00FF87", secondary: "#0b0e17" },
           },
           error: {
-            iconTheme: { primary: "#FF477E", secondary: "#12141A" },
+            iconTheme: { primary: "#FF0055", secondary: "#0b0e17" },
           },
         }}
       />

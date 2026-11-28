@@ -1,27 +1,23 @@
 // src/pages/admin/NotificationsPage.jsx
-import React, { useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
 import {
-  Bell,
-  Megaphone,
-  WarningCircle,
-  CheckCircle,
-  Clock,
   Trash,
   Checks,
   PaperPlaneTilt,
-  Sparkle,
-  ArrowRight,
+  ArrowUpRight,
   Eye,
+  CheckCircle,
 } from "@phosphor-icons/react";
 import { useNotifications } from "../../context/NotificationContext";
 import { notificationService } from "../../services/notificationService";
 import { notify } from "../../utils/toastController";
 
 const FILTER_TABS = [
-  { id: "all", label: "All Activity" },
-  { id: "updates", label: "Staff Updates" },
-  { id: "bookings", label: "GTA 6 & Bookings" },
+  { id: "all", label: "All" },
+  { id: "updates", label: "Broadcasts" },
+  { id: "bookings", label: "Bookings" },
   { id: "unread", label: "Unread" },
 ];
 
@@ -45,15 +41,13 @@ export default function NotificationsPage() {
   } = useNotifications();
   const navigate = useNavigate();
 
-  // Broadcast Composer State
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
-  const [priority, setPriority] = useState("important"); // 'normal' | 'important' | 'critical'
+  const [priority, setPriority] = useState("important");
   const [isModalPopup, setIsModalPopup] = useState(true);
   const [actionUrl, setActionUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  // Feed Filter State
   const [filterTab, setFilterTab] = useState("all");
 
   const handlePrioritySelect = (nextPriority) => {
@@ -83,8 +77,8 @@ export default function NotificationsPage() {
 
       notify.success(
         isModalPopup
-          ? "Important Update broadcasted as a live modal to all staff!"
-          : "Notification broadcasted to all staff!"
+          ? "Modal broadcast sent to all staff"
+          : "Notification sent to all staff"
       );
       setTitle("");
       setMessage("");
@@ -114,15 +108,22 @@ export default function NotificationsPage() {
   }, [notifications, filterTab]);
 
   return (
-    <div className="space-y-5 font-body text-main">
+    <div className="space-y-5 font-body text-main sm:space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col justify-between gap-4 border-b border-border-divider pb-5 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-3.5 border-b border-white/[0.07] pb-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-main">
-            Notifications & Broadcasts
-          </h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="font-heading text-xl font-bold tracking-tight text-main sm:text-2xl">
+              Notifications
+            </h1>
+            {unreadCount > 0 && (
+              <span className="rounded-full bg-primary-cyan/15 px-2 py-0.5 font-mono text-[11px] font-bold text-primary-cyan">
+                {unreadCount} unread
+              </span>
+            )}
+          </div>
           <p className="mt-0.5 text-xs text-sub">
-            Broadcast staff announcements and review system alerts.
+            Push live staff announcements and monitor system alerts.
           </p>
         </div>
 
@@ -130,64 +131,57 @@ export default function NotificationsPage() {
           <button
             type="button"
             onClick={markAllAsRead}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 self-start rounded-lg border border-border-divider bg-card-panel px-3.5 text-xs font-semibold text-main transition-colors hover:border-primary-cyan/40 sm:self-auto"
+            className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 self-start rounded-xl border border-white/[0.08] bg-[#0b0e17] px-3 font-mono text-xs font-semibold text-main transition-colors hover:border-white/[0.16] sm:self-auto"
           >
-            <Checks size={15} className="text-primary-cyan" />
-            Mark All Read ({unreadCount})
+            <Checks size={14} className="text-primary-cyan" />
+            <span>Mark All Read</span>
           </button>
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
         {/* LEFT 5 COLUMNS: BROADCAST COMPOSER */}
-        <div className="lg:col-span-5 lg:sticky lg:top-6">
+        <div className="lg:sticky lg:top-6 lg:col-span-5">
           <form
             onSubmit={handleBroadcast}
-            className="rounded-2xl border border-border-divider bg-card-panel p-5 shadow-xl space-y-4"
+            className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#0b0e17] p-4 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] sm:p-5"
           >
-            <div className="flex items-center justify-between border-b border-border-divider pb-3">
-              <div className="flex items-center gap-2">
-                <div className="grid size-8 place-items-center rounded-xl bg-primary-cyan/15 text-primary-cyan border border-primary-cyan/30">
-                  <Megaphone size={17} weight="fill" />
-                </div>
-                <div>
-                  <h2 className="font-heading text-base font-bold uppercase tracking-wide text-main">
-                    Broadcast New Update
-                  </h2>
-                  <p className="text-[11px] text-sub">
-                    Pushes instantly via Socket.IO to all staff
-                  </p>
-                </div>
-              </div>
+            <div className="border-b border-white/[0.06] pb-3">
+              <h2 className="text-sm font-semibold tracking-tight text-main">
+                Broadcast Staff Update
+              </h2>
+              <p className="text-xs text-sub">
+                Delivered immediately via WebSocket to active operators
+              </p>
             </div>
 
             {/* Priority Selector */}
             <div>
-              <label className="block text-xs font-bold text-sub uppercase tracking-wider mb-2">
-                Update Priority
+              <label className="mb-1.5 block font-mono text-[10px] uppercase tracking-wider text-sub">
+                Priority Level
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-1.5">
                 {[
                   {
                     id: "normal",
                     label: "Normal",
-                    sub: "Drawer only",
+                    sub: "Drawer",
                     activeClass:
-                      "border-primary-cyan bg-primary-cyan/15 text-primary-cyan",
+                      "border-primary-cyan/40 bg-primary-cyan/12 text-primary-cyan",
                   },
                   {
                     id: "important",
                     label: "Important",
-                    sub: "Modal Popup",
+                    sub: "Modal",
                     activeClass:
-                      "border-amber-400 bg-amber-400/15 text-amber-300",
+                      "border-amber-400/40 bg-amber-400/12 text-amber-300",
                   },
                   {
                     id: "critical",
                     label: "Critical",
-                    sub: "Urgent Modal",
+                    sub: "Urgent",
                     activeClass:
-                      "border-rose-500 bg-rose-500/15 text-rose-400",
+                      "border-rose-500/40 bg-rose-500/12 text-rose-400",
                   },
                 ].map((p) => {
                   const active = priority === p.id;
@@ -196,14 +190,16 @@ export default function NotificationsPage() {
                       key={p.id}
                       type="button"
                       onClick={() => handlePrioritySelect(p.id)}
-                      className={`rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
+                      className={`cursor-pointer rounded-xl border p-2.5 text-left transition-all ${
                         active
-                          ? `${p.activeClass} font-bold`
-                          : "border-border-divider bg-app-bg text-sub hover:text-main"
+                          ? p.activeClass
+                          : "border-white/[0.07] bg-[#070910] text-sub hover:text-main"
                       }`}
                     >
-                      <p className="text-xs font-bold">{p.label}</p>
-                      <p className="text-[10px] opacity-75 mt-0.5">{p.sub}</p>
+                      <p className="text-xs font-semibold">{p.label}</p>
+                      <p className="mt-0.5 font-mono text-[10px] opacity-75">
+                        {p.sub}
+                      </p>
                     </button>
                   );
                 })}
@@ -211,18 +207,13 @@ export default function NotificationsPage() {
             </div>
 
             {/* Modal Popup Toggle */}
-            <div className="flex items-center justify-between rounded-xl border border-primary-cyan/25 bg-primary-cyan/[0.05] p-3">
+            <div className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#070910] p-3">
               <div className="pr-2">
-                <p className="text-xs font-bold text-main flex items-center gap-1.5">
-                  <Sparkle
-                    size={14}
-                    weight="fill"
-                    className="text-primary-cyan"
-                  />
-                  Pop up as Important Modal for Staff
+                <p className="text-xs font-medium text-main">
+                  Require Modal Acknowledgment
                 </p>
-                <p className="text-[11px] text-sub mt-0.5">
-                  Opens a center modal on all staff screens until acknowledged.
+                <p className="mt-0.5 text-[11px] text-sub">
+                  Displays a blocking dialog on operator screens
                 </p>
               </div>
               <button
@@ -230,13 +221,17 @@ export default function NotificationsPage() {
                 role="switch"
                 aria-checked={isModalPopup}
                 onClick={() => setIsModalPopup((v) => !v)}
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-                  isModalPopup ? "bg-primary-cyan" : "bg-border-divider"
+                className={`relative inline-flex h-5.5 w-10 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                  isModalPopup
+                    ? "border-emerald-400/50 bg-emerald-400"
+                    : "border-white/[0.12] bg-[#0b0e17]"
                 }`}
               >
-                <span
-                  className={`inline-block size-5 transform rounded-full bg-app-bg shadow-md transition-transform ${
-                    isModalPopup ? "translate-x-5" : "translate-x-0"
+                <motion.span
+                  animate={{ x: isModalPopup ? 20 : 3 }}
+                  transition={{ type: "spring", stiffness: 500, damping: 32 }}
+                  className={`inline-block size-3.5 rounded-full ${
+                    isModalPopup ? "bg-[#05070E]" : "bg-sub"
                   }`}
                 />
               </button>
@@ -244,43 +239,44 @@ export default function NotificationsPage() {
 
             {/* Title */}
             <div>
-              <label className="block text-xs font-semibold text-sub mb-1.5">
-                Update Title *
+              <label className="mb-1.5 block text-xs font-medium text-main">
+                Subject
               </label>
               <input
                 type="text"
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. GTA 6 Launch Rules & Controller Policy"
-                className="h-10 w-full rounded-xl border border-border-divider bg-app-bg px-3.5 text-xs text-main placeholder:text-sub/50 focus:border-primary-cyan focus:outline-none"
+                placeholder="e.g., GTA 6 Launch Pass Verification Policy"
+                className="h-9.5 w-full rounded-xl border border-white/[0.08] bg-[#070910] px-3 text-xs text-main placeholder:text-sub/50 focus:border-white/[0.2] focus:outline-none"
               />
             </div>
 
             {/* Message */}
             <div>
-              <label className="block text-xs font-semibold text-sub mb-1.5">
-                Message / Instructions for Staff *
+              <label className="mb-1.5 block text-xs font-medium text-main">
+                Message
               </label>
               <textarea
                 rows={4}
                 required
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="Write important instructions or updates for the floor staff..."
-                className="w-full rounded-xl border border-border-divider bg-app-bg p-3.5 text-xs text-main placeholder:text-sub/50 focus:border-primary-cyan focus:outline-none resize-none"
+                placeholder="Write instructions for floor operators..."
+                className="w-full resize-none rounded-xl border border-white/[0.08] bg-[#070910] p-3 text-xs text-main placeholder:text-sub/50 focus:border-white/[0.2] focus:outline-none"
               />
             </div>
 
             {/* Optional Deep Link */}
             <div>
-              <label className="block text-xs font-semibold text-sub mb-1.5">
-                Quick Action Link (Optional)
+              <label className="mb-1.5 block text-xs font-medium text-main">
+                Target Page Link{" "}
+                <span className="font-normal text-sub">(optional)</span>
               </label>
               <select
                 value={actionUrl}
                 onChange={(e) => setActionUrl(e.target.value)}
-                className="h-10 w-full rounded-xl border border-border-divider bg-app-bg px-3 text-xs text-main focus:border-primary-cyan focus:outline-none"
+                className="h-9.5 w-full cursor-pointer rounded-xl border border-white/[0.08] bg-[#070910] px-3 text-xs text-main focus:border-white/[0.2] focus:outline-none"
               >
                 {QUICK_LINKS.map((item) => (
                   <option key={item.value} value={item.value}>
@@ -293,22 +289,19 @@ export default function NotificationsPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary-cyan text-xs font-extrabold text-app-bg shadow-md hover:opacity-90 disabled:opacity-50 cursor-pointer transition-opacity"
+              className="flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-white font-mono text-xs font-bold text-[#05070E] transition-all hover:bg-white/90 active:scale-[0.98] disabled:opacity-50"
             >
-              <PaperPlaneTilt size={16} weight="bold" />
-              {submitting
-                ? "Broadcasting..."
-                : isModalPopup
-                ? "Broadcast Important Modal Update"
-                : "Send Notification to Staff"}
+              <PaperPlaneTilt size={14} weight="bold" />
+              {submitting ? "Sending..." : "Send Broadcast"}
             </button>
           </form>
         </div>
 
         {/* RIGHT 7 COLUMNS: LIVE NOTIFICATIONS & AUDIT FEED */}
-        <div className="lg:col-span-7 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border-divider bg-card-panel p-3">
-            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+        <div className="space-y-4 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* iOS Segmented Filter Tabs */}
+            <div className="inline-flex items-center gap-0.5 rounded-xl border border-white/[0.08] bg-[#090c14] p-1">
               {FILTER_TABS.map((t) => {
                 const active = filterTab === t.id;
                 return (
@@ -316,34 +309,42 @@ export default function NotificationsPage() {
                     key={t.id}
                     type="button"
                     onClick={() => setFilterTab(t.id)}
-                    className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer shrink-0 ${
-                      active
-                        ? "bg-primary-cyan/15 text-primary-cyan font-bold border border-primary-cyan/30"
-                        : "text-sub hover:text-main"
+                    className={`relative cursor-pointer rounded-lg px-3 py-1 font-mono text-[11px] font-semibold transition-colors ${
+                      active ? "text-main" : "text-sub hover:text-main"
                     }`}
                   >
-                    {t.label}
+                    {active && (
+                      <motion.span
+                        layoutId="notifTabSegment"
+                        transition={{
+                          type: "spring",
+                          stiffness: 380,
+                          damping: 32,
+                        }}
+                        className="absolute inset-0 rounded-lg border border-white/[0.1] bg-white/[0.08]"
+                      />
+                    )}
+                    <span className="relative z-10">{t.label}</span>
                   </button>
                 );
               })}
             </div>
-            <span className="font-mono text-[11px] text-sub px-2">
+            <span className="font-mono text-[11px] text-sub">
               {filteredList.length} records
             </span>
           </div>
 
           {filteredList.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border-divider bg-card-panel/40 p-12 text-center">
-              <Bell size={32} className="text-sub/50 mb-2" />
-              <h3 className="text-sm font-bold text-main">
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/[0.08] bg-[#0b0e17] p-12 text-center">
+              <h3 className="text-sm font-semibold text-main">
                 No notifications in this view
               </h3>
-              <p className="text-xs text-sub mt-0.5">
-                Broadcast a staff update on the left or wait for incoming booking events.
+              <p className="mt-0.5 text-xs text-sub">
+                Broadcast a staff update or wait for incoming booking events.
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b0e17] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]">
               {filteredList.map((item) => {
                 const isBooking = String(item.type || "").startsWith("booking");
                 const isCritical = item.priority === "critical";
@@ -353,80 +354,64 @@ export default function NotificationsPage() {
                 return (
                   <div
                     key={item._id}
-                    className={`rounded-2xl border bg-card-panel p-4 transition-all ${
-                      !item.isRead
-                        ? "border-primary-cyan/40 shadow-sm"
-                        : "border-border-divider"
+                    className={`p-4 transition-colors hover:bg-white/[0.015] ${
+                      !item.isRead ? "bg-white/[0.02]" : ""
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3 min-w-0">
-                        <div
-                          className={`grid size-10 shrink-0 place-items-center rounded-xl border ${
-                            isCritical
-                              ? "border-rose-500/30 bg-rose-500/10 text-rose-400"
-                              : isBooking
-                              ? "border-amber-400/30 bg-amber-400/10 text-amber-400"
-                              : "border-primary-cyan/30 bg-primary-cyan/10 text-primary-cyan"
-                          }`}
-                        >
-                          {isCritical ? (
-                            <WarningCircle size={20} weight="fill" />
-                          ) : isBooking ? (
-                            <Clock size={20} weight="bold" />
-                          ) : (
-                            <Megaphone size={20} weight="fill" />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
+                          <span
+                            className={`size-1.5 rounded-full ${
+                              isCritical
+                                ? "bg-rose-400"
+                                : isBooking
+                                ? "bg-amber-400"
+                                : "bg-primary-cyan"
+                            }`}
+                          />
+                          {isImportant && (
+                            <span className="rounded bg-white/[0.06] px-1.5 py-0.2 font-semibold text-main">
+                              Modal
+                            </span>
                           )}
+                          {item.metadata?.orderId && (
+                            <span className="font-bold text-amber-300">
+                              {item.metadata.orderId}
+                            </span>
+                          )}
+                          <span className="text-sub">
+                            {new Date(item.createdAt).toLocaleString("en-IN", {
+                              day: "2-digit",
+                              month: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
                         </div>
 
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {isImportant && (
-                              <span className="rounded border border-primary-cyan/30 bg-primary-cyan/10 px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase text-primary-cyan">
-                                Modal Popup
-                              </span>
-                            )}
-                            {item.metadata?.orderId && (
-                              <span className="rounded border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.2 font-mono text-[10px] font-bold text-amber-400">
-                                {item.metadata.orderId}
-                              </span>
-                            )}
-                            <span className="font-mono text-[10px] text-sub">
-                              {new Date(item.createdAt).toLocaleString(
-                                "en-IN",
-                                {
-                                  day: "2-digit",
-                                  month: "short",
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                }
-                              )}
-                            </span>
-                          </div>
+                        <h3 className="text-xs font-semibold text-main sm:text-sm">
+                          {item.title}
+                        </h3>
+                        <p className="whitespace-pre-line text-xs leading-relaxed text-sub">
+                          {item.message}
+                        </p>
 
-                          <h3 className="mt-1 text-sm font-bold text-main">
-                            {item.title}
-                          </h3>
-                          <p className="mt-1 whitespace-pre-line text-xs text-sub leading-relaxed">
-                            {item.message}
-                          </p>
-
-                          <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] font-mono text-sub">
-                            <span>By: {item.createdByName || "System"}</span>
-                            <span className="inline-flex items-center gap-1 text-emerald-400">
-                              <Eye size={13} /> Seen by {item.readCount || 0}
+                        <div className="flex flex-wrap items-center gap-3 pt-1.5 font-mono text-[10px] text-sub">
+                          <span>By {item.createdByName || "System"}</span>
+                          <span className="inline-flex items-center gap-1 text-emerald-400">
+                            <Eye size={12} /> {item.readCount || 0} read
+                          </span>
+                          {item.type === "announcement" && (
+                            <span className="inline-flex items-center gap-1 text-primary-cyan">
+                              <CheckCircle size={12} />{" "}
+                              {item.acknowledgedCount || 0} ack
                             </span>
-                            {item.type === "announcement" && (
-                              <span className="inline-flex items-center gap-1 text-primary-cyan">
-                                <CheckCircle size={13} /> Acknowledged by{" "}
-                                {item.acknowledgedCount || 0}
-                              </span>
-                            )}
-                          </div>
+                          )}
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex shrink-0 items-center gap-1.5">
                         {item.actionUrl && (
                           <button
                             type="button"
@@ -434,18 +419,19 @@ export default function NotificationsPage() {
                               if (!item.isRead) markAsRead(item._id);
                               navigate(item.actionUrl);
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-primary-cyan/30 bg-primary-cyan/10 px-2.5 py-1.5 text-xs font-bold text-primary-cyan hover:bg-primary-cyan/20 cursor-pointer"
+                            className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-white/[0.08] bg-[#070910] px-2.5 font-mono text-[11px] font-medium text-main transition-colors hover:border-white/[0.18]"
                           >
-                            Open <ArrowRight size={12} />
+                            <span>Open</span>
+                            <ArrowUpRight size={11} />
                           </button>
                         )}
                         <button
                           type="button"
                           onClick={() => deleteNotification(item._id)}
                           title="Delete notification"
-                          className="grid size-8 place-items-center rounded-lg text-sub hover:bg-rose-500/10 hover:text-rose-400 cursor-pointer transition-colors"
+                          className="grid size-7.5 cursor-pointer place-items-center rounded-lg text-sub transition-colors hover:bg-rose-500/10 hover:text-rose-400"
                         >
-                          <Trash size={15} />
+                          <Trash size={14} />
                         </button>
                       </div>
                     </div>
