@@ -59,7 +59,16 @@ export const userService = {
     return response.data;
   },
 
-  // Delete a user account
+  // Toggle user archive state (Preserves ObjectId links in Logs & Tasks)
+  toggleArchiveUser: async (id, isArchived) => {
+    const response = await API.patch(
+      `/users/${id}/archive`,
+      typeof isArchived === "boolean" ? { isArchived } : {}
+    );
+    return response.data;
+  },
+
+  // Delete a user account (used for pending onboarding rejections)
   deleteUser: async (id) => {
     const response = await API.delete(`/users/${id}`);
     return response.data;

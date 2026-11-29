@@ -1,21 +1,23 @@
 // src/context/SocketContext.jsx
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { socket } from '../services/socket';
-import { useAuth } from './AuthContext';
-import { authService } from '../services/authService';
+import { createContext, useContext, useEffect, useState, useMemo } from "react";
+import { socket } from "../services/socket";
+import { useAuth } from "./AuthContext";
+import { authService } from "../services/authService";
 
 const SocketContext = createContext(null);
 
 export const SocketProvider = ({ children }) => {
   const [isConnected, setIsConnected] = useState(socket.connected);
   const [deactivationMessage, setDeactivationMessage] = useState(null);
+  const [onlineUserIds, setOnlineUserIds] = useState([]);
+  const [lastPresenceEvent, setLastPresenceEvent] = useState(null);
   const { user } = useAuth();
 
   useEffect(() => {
     function onConnect() {
       setIsConnected(true);
       if (user?._id) {
-        socket.emit('join_user', user._id);
+        socket.emit("join_user", { userId: user._id });
       }
     }
 
@@ -24,53 +26,108 @@ export const SocketProvider = ({ children }) => {
     }
 
     function onAccountDeactivated(data) {
-      setDeactivationMessage(data?.message || 'Your account is no longer active.');
+      setDeactivationMessage(
+        data?.message || "Your account is no longer active."
+      );
     }
 
-    socket.on('connect', onConnect);
-    socket.on('disconnect', onDisconnect);
-    socket.on('account_deactivated', onAccountDeactivated);
+    function onPresenceList(payload) {
+      if (Array.isArray(payload?.onlineUserIds)) {
+        setOnlineUserIds(payload.onlineUserIds.map(String));
+      }
+    }
+
+    function onUserPresenceChanged(payload) {
+      if (!payload?.userId) return;
+      const uid = String(payload.userId);
+      setLastPresenceEvent({
+        userId: uid,
+        isOnline: Boolean(payload.isOnline),
+        lastActiveAt: payload.lastActiveAt || new Date().toISOString(),
+        reason: payload.reason || null,
+      });
+
+      setOnlineUserIds((prev) => {
+        const exists = prev.includes(uid);
+        if (payload.isOnline && !exists) return [...prev, uid];
+        if (!payload.isOnline && exists) return prev.filter((id) => id !== uid);
+        return prev;
+      });
+    }
+
+    socket.on("connect", onConnect);
+    socket.on("disconnect", onDisconnect);
+    socket.on("account_deactivated", onAccountDeactivated);
+    socket.on("presence_list", onPresenceList);
+    socket.on("user_presence_changed", onUserPresenceChanged);
 
     if (socket.connected && user?._id) {
-      socket.emit('join_user', user._id);
+      socket.emit("join_user", { userId: user._id });
     }
 
+    // Send periodic activity heartbeat every 45s while connected
+    const heartbeatTimer = setInterval(() => {
+      if (socket.connected && user?._id && document.visibilityState === "visible") {
+        socket.emit("user_heartbeat", { userId: user._id });
+      }
+    }, 45000);
+
     return () => {
-      socket.off('connect', onConnect);
-      socket.off('disconnect', onDisconnect);
-      socket.off('account_deactivated', onAccountDeactivated);
+      clearInterval(heartbeatTimer);
+      socket.off("connect", onConnect);
+      socket.off("disconnect", onDisconnect);
+      socket.off("account_deactivated", onAccountDeactivated);
+      socket.off("presence_list", onPresenceList);
+      socket.off("user_presence_changed", onUserPresenceChanged);
     };
   }, [user?._id]);
+
+  const onlineUserSet = useMemo(
+    () => new Set(onlineUserIds.map(String)),
+    [onlineUserIds]
+  );
 
   const handleDismiss = async () => {
     try {
       await authService.logout();
-    } catch (err) {
+    } catch {
       // Ignore network errors on forced logout
     } finally {
-      window.location.href = '/auth';
+      window.location.href = "/auth";
     }
   };
 
   return (
-    <SocketContext.Provider value={{ socket, isConnected }}>
+    <SocketContext.Provider
+      value={{
+        socket,
+        isConnected,
+        onlineUserIds,
+        onlineUserSet,
+        lastPresenceEvent,
+      }}
+    >
       {children}
 
       {/* Real-time Deactivation Modal Popup */}
       {deactivationMessage && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-app-bg/85 backdrop-blur-md p-4 font-body animate-fadeIn">
-          <div className="w-full max-w-md rounded-2xl border border-border-divider bg-card-panel p-6 shadow-2xl space-y-4 text-center">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-app-bg/85 p-4 font-body backdrop-blur-md animate-fadeIn">
+          <div className="w-full max-w-md space-y-4 rounded-2xl border border-border-divider bg-card-panel p-6 text-center shadow-2xl">
             <div className="mx-auto grid size-12 place-items-center rounded-2xl border border-occupied/40 bg-occupied/10 text-occupied">
               <span className="font-heading text-xl font-bold">!</span>
             </div>
             <div className="space-y-1">
-              <h3 className="font-heading text-xl font-bold text-main">Session Revoked</h3>
-              <p className="text-xs text-sub leading-relaxed">{deactivationMessage}</p>
+              <h3 className="font-heading text-xl font-bold text-main">
+                Session Revoked
+              </h3>
+              <p className="text-xs leading-relaxed text-sub">
+                {deactivationMessage}
+              </p>
             </div>
             <button
               type="button"
               onClick={handleDismiss}
-              className="w-full h-11 rounded-xl bg-primary-cyan text-app-bg font-semibold text-xs uppercase tracking-wider cursor-pointer hover:bg-primary-cyan/90 transition-colors touch-manipulation shadow-lg"
+              className="h-11 w-full cursor-pointer rounded-xl bg-primary-cyan font-semibold text-xs uppercase tracking-wider text-app-bg shadow-lg transition-colors hover:bg-primary-cyan/90 touch-manipulation"
             >
               Return to Login
             </button>
@@ -81,4 +138,5 @@ export const SocketProvider = ({ children }) => {
   );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useSocket = () => useContext(SocketContext);

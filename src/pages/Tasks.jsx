@@ -7,6 +7,7 @@ import {
   CheckCircle,
   WarningCircle,
   MagnifyingGlass,
+  CalendarBlank,
   X,
 } from "@phosphor-icons/react";
 import { useAuth } from "../context/AuthContext";
@@ -14,7 +15,11 @@ import { taskService } from "../services/taskService";
 import { socket } from "../services/socket";
 import { notify } from "../utils/toastController";
 import Loader from "../components/ui/Loader";
-import { TASK_TYPES } from "../components/tasks/taskTypes";
+import {
+  TASK_TYPES,
+  getTodayISTDay,
+  getWeekdayInfo,
+} from "../components/tasks/taskTypes";
 
 const FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan";
@@ -49,6 +54,9 @@ export default function Tasks() {
   const [typeFilter, setTypeFilter] = useState("all");
   const [scopeFilter, setScopeFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
+
+  const todayIST = getTodayISTDay();
+  const todayInfo = getWeekdayInfo(todayIST);
 
   const fetchTasks = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -129,11 +137,23 @@ export default function Tasks() {
     }
   };
 
+  // Only show weekly tasks that are due today (e.g. Monday tasks only appear on Mondays)
+  const activeDayTasks = useMemo(() => {
+    return tasks.filter((t) => {
+      if (t.taskType === "weekly") {
+        const assignedDay =
+          typeof t.recurringDay === "number" ? t.recurringDay : 1;
+        return assignedDay === todayIST;
+      }
+      return true;
+    });
+  }, [tasks, todayIST]);
+
   const filteredTasks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const myId = user?._id;
 
-    return tasks
+    return activeDayTasks
       .filter((t) => {
         const tType = t.taskType || "daily";
         if (typeFilter !== "all" && tType !== typeFilter) return false;
@@ -167,12 +187,12 @@ export default function Tasks() {
         const bRank = pRank[b.priority] ?? 2;
         return aRank - bRank;
       });
-  }, [tasks, typeFilter, scopeFilter, searchQuery, user]);
+  }, [activeDayTasks, typeFilter, scopeFilter, searchQuery, user]);
 
-  const completedCount = tasks.filter(
+  const completedCount = activeDayTasks.filter(
     (t) => t.status === "completed" || t.status === "verified"
   ).length;
-  const totalCount = tasks.length;
+  const totalCount = activeDayTasks.length;
   const progressPercent =
     totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
@@ -181,18 +201,23 @@ export default function Tasks() {
       {/* Header */}
       <div className="flex flex-col gap-3.5 border-b border-white/[0.07] pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-heading text-xl font-bold tracking-tight text-main sm:text-2xl">
-            Tasks
-          </h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="font-heading text-xl font-bold tracking-tight text-main sm:text-2xl">
+              Floor Checklist
+            </h1>
+            <span className="rounded-full border border-fuchsia-400/30 bg-fuchsia-500/12 px-2 py-0.5 font-mono text-[10px] font-semibold text-fuchsia-300">
+              {todayInfo.label}
+            </span>
+          </div>
           <p className="mt-0.5 text-xs text-sub">
-            Daily checklists and assigned operational tasks.
+            Daily routines, {todayInfo.label} weekly maintenance, and assigned floor tasks.
           </p>
         </div>
 
         <div className="flex items-center gap-3.5 rounded-2xl border border-white/[0.08] bg-[#0b0e17] px-4 py-2.5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]">
           <div className="text-right font-mono">
             <p className="text-[10px] uppercase tracking-wider text-sub">
-              Progress
+              Today&apos;s Progress
             </p>
             <p className="text-xs font-bold tabular-nums text-main">
               {completedCount} / {totalCount} ({progressPercent}%)
@@ -212,22 +237,31 @@ export default function Tasks() {
         {/* iOS Segmented Category Tabs */}
         <div className="flex items-center gap-0.5 overflow-x-auto rounded-xl border border-white/[0.08] bg-[#090c14] p-1 no-scrollbar">
           {[
-            { id: "all", label: "All", count: tasks.length },
+            { id: "all", label: "All Today", count: activeDayTasks.length },
             {
               id: "daily",
               label: "Daily",
-              count: tasks.filter((t) => (t.taskType || "daily") === "daily")
+              count: activeDayTasks.filter(
+                (t) => (t.taskType || "daily") === "daily"
+              ).length,
+            },
+            {
+              id: "weekly",
+              label: `${todayInfo.short} Weekly`,
+              count: activeDayTasks.filter((t) => t.taskType === "weekly")
                 .length,
             },
             {
               id: "regular",
               label: "Regular",
-              count: tasks.filter((t) => t.taskType === "regular").length,
+              count: activeDayTasks.filter((t) => t.taskType === "regular")
+                .length,
             },
             {
               id: "scheduled",
               label: "Scheduled",
-              count: tasks.filter((t) => t.taskType === "scheduled").length,
+              count: activeDayTasks.filter((t) => t.taskType === "scheduled")
+                .length,
             },
           ].map((tab) => {
             const active = typeFilter === tab.id;
@@ -289,8 +323,8 @@ export default function Tasks() {
           <div className="inline-flex items-center gap-0.5 rounded-xl border border-white/[0.08] bg-[#090c14] p-1">
             {[
               { id: "all", label: "All" },
-              { id: "mine", label: "Mine" },
-              { id: "pending", label: "Pending" },
+              { id: "mine", label: "Assigned to Me" },
+              { id: "pending", label: "Remaining" },
             ].map((s) => (
               <button
                 key={s.id}
@@ -321,7 +355,7 @@ export default function Tasks() {
           <p className="max-w-xs text-xs text-sub">
             {scopeFilter !== "all" || typeFilter !== "all" || searchQuery
               ? "Try switching filters or clearing your search."
-              : "All operational tasks are up to date."}
+              : "All operational tasks for today are completed."}
           </p>
         </div>
       ) : (
@@ -337,6 +371,14 @@ export default function Tasks() {
             const completedByHandle = task.completedBy?.username
               ? `@${task.completedBy.username}`
               : task.completedBy?.name;
+            const weekdayInfo =
+              tType === "weekly"
+                ? getWeekdayInfo(
+                    typeof task.recurringDay === "number"
+                      ? task.recurringDay
+                      : 1
+                  )
+                : null;
 
             return (
               <div
@@ -394,9 +436,16 @@ export default function Tasks() {
 
                     <div className="flex flex-wrap items-center gap-1.5 pt-1 font-mono text-[10px]">
                       <span
-                        className={`rounded-full border px-2 py-0.2 font-semibold ${typeInfo.chip}`}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.2 font-semibold ${typeInfo.chip}`}
                       >
-                        {typeInfo.label}
+                        {tType === "weekly" && weekdayInfo ? (
+                          <>
+                            <CalendarBlank size={10} weight="bold" />
+                            Every {weekdayInfo.label}
+                          </>
+                        ) : (
+                          typeInfo.label
+                        )}
                       </span>
 
                       <span

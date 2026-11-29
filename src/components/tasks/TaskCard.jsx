@@ -6,8 +6,10 @@ import {
   PencilSimple,
   DotsSixVertical,
   Clock,
+  CalendarBlank,
   WarningCircle,
 } from "@phosphor-icons/react";
+import { getTodayISTDay, getWeekdayInfo } from "./taskTypes";
 
 const FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan";
@@ -65,6 +67,17 @@ export default function TaskCard({
     ? `@${task.completedBy.username}`
     : task.completedBy?.name;
   const completedTime = formatCompletedTime(task.completedAt);
+
+  const isWeekly = task.taskType === "weekly";
+  const weekdayInfo = isWeekly
+    ? getWeekdayInfo(
+        typeof task.recurringDay === "number" ? task.recurringDay : 1
+      )
+    : null;
+  const isDueToday =
+    isWeekly && weekdayInfo
+      ? weekdayInfo.value === getTodayISTDay()
+      : true;
 
   return (
     <Reorder.Item
@@ -156,6 +169,20 @@ export default function TaskCard({
           {task.isOverdue && !isCompleted && (
             <span className="inline-flex items-center gap-1 rounded-full bg-occupied/15 px-1.5 py-0.2 text-[9px] font-bold uppercase text-occupied">
               <WarningCircle size={10} weight="fill" /> Overdue
+            </span>
+          )}
+
+          {isWeekly && weekdayInfo && (
+            <span
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.2 text-[9px] font-semibold ${
+                isDueToday
+                  ? "border-fuchsia-400/40 bg-fuchsia-500/15 text-fuchsia-200"
+                  : "border-white/[0.08] bg-[#0b0e17] text-sub"
+              }`}
+            >
+              <CalendarBlank size={10} weight="bold" />
+              Every {weekdayInfo.short}
+              {isDueToday ? " · Active Today" : ""}
             </span>
           )}
 

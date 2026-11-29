@@ -10,6 +10,7 @@ import {
   GameController,
   Tag,
   HardDrives,
+  TerminalWindow,
   Bell,
   Users,
   Key,
@@ -39,16 +40,14 @@ const FALLBACK_STYLES = [
 ];
 
 function UserAvatar({ src, name, className = "" }) {
-  const [error, setError] = useState(false);
+  const [failedSrc, setFailedSrc] = useState(null);
 
-  useEffect(() => setError(false), [src]);
-
-  if (src && !error) {
+  if (src && failedSrc !== src) {
     return (
       <img
         src={src}
         alt={name}
-        onError={() => setError(true)}
+        onError={() => setFailedSrc(src)}
         className={`object-cover ${className}`}
       />
     );
@@ -110,11 +109,6 @@ export default function Sidebar() {
   };
 
   useEffect(() => {
-    setMobileMenuSheetOpen(false);
-    setProfileMenuOpen(false);
-  }, [location.pathname]);
-
-  useEffect(() => {
     function onPointerDown(e) {
       if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
         setProfileMenuOpen(false);
@@ -154,6 +148,7 @@ export default function Sidebar() {
 
   const secondaryNavItems = [
     { label: "Hardware", path: "/hardware", icon: HardDrives },
+    { label: "Developer Tools", path: "/devtools", icon: TerminalWindow },
     { label: "Notifications", path: "/notifications", icon: Bell, badge: unreadCount },
     { label: "Team Members", path: "/settings/users", icon: Users },
     { label: "Invites & Access", path: "/settings/requests", icon: Key },
@@ -171,6 +166,7 @@ export default function Sidebar() {
     { label: "Games Catalog", path: "/games", icon: GameController },
     { label: "Pricing Matrix", path: "/pricing", icon: Tag },
     { label: "Hardware", path: "/hardware", icon: HardDrives },
+    { label: "Developer Tools", path: "/devtools", icon: TerminalWindow },
     { label: "Notifications", path: "/notifications", icon: Bell, badge: unreadCount },
     { label: "Team Members", path: "/settings/users", icon: Users },
     { label: "Invites & Access", path: "/settings/requests", icon: Key },

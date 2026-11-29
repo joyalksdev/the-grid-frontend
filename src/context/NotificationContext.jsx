@@ -1,5 +1,5 @@
 // src/context/NotificationContext.jsx
-import React, {
+import {
   createContext,
   useContext,
   useState,
@@ -12,6 +12,11 @@ import { useSocket } from "./SocketContext";
 import { useAuth } from "./AuthContext";
 import { notify } from "../utils/toastController";
 import { playNotificationSound } from "../utils/audioAlert";
+import {
+  getBrowserNotificationPermission,
+  requestBrowserNotificationPermission,
+  sendBrowserNotification,
+} from "../utils/browserNotifications";
 
 const NotificationContext = createContext(null);
 
@@ -23,8 +28,26 @@ export const NotificationProvider = ({ children }) => {
   const [modalQueue, setModalQueue] = useState([]);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [permissionStatus, setPermissionStatus] = useState(() =>
+    getBrowserNotificationPermission()
+  );
 
   const userId = String(user?._id || user?.id || "");
+
+  const requestPermission = useCallback(async () => {
+    const result = await requestBrowserNotificationPermission();
+    setPermissionStatus(result);
+    if (result === "granted") {
+      notify.success("System notifications enabled");
+      sendBrowserNotification("The Grid — Console Alerts Active", {
+        body: "You will now receive live booking, session timer, and floor alerts.",
+        tag: "grid-permission-granted",
+      });
+    } else if (result === "denied") {
+      notify.error("Browser notifications are blocked in site settings");
+    }
+    return result;
+  }, []);
 
   const fetchNotifications = useCallback(async () => {
     if (!isAuthenticated) return;
@@ -37,7 +60,7 @@ export const NotificationProvider = ({ children }) => {
       if (Array.isArray(data?.unacknowledgedModals)) {
         setModalQueue(data.unacknowledgedModals);
       }
-    } catch (_) {
+    } catch {
       // Silently ignore if offline
     } finally {
       setLoading(false);
@@ -45,8 +68,25 @@ export const NotificationProvider = ({ children }) => {
   }, [isAuthenticated]);
 
   useEffect(() => {
-    fetchNotifications();
-  }, [fetchNotifications]);
+    if (!isAuthenticated) return;
+    let active = true;
+    notificationService
+      .getNotifications()
+      .then((data) => {
+        if (!active) return;
+        const list = Array.isArray(data?.notifications)
+          ? data.notifications
+          : [];
+        setNotifications(list);
+        if (Array.isArray(data?.unacknowledgedModals)) {
+          setModalQueue(data.unacknowledgedModals);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
 
   // Real-time Socket.IO listeners
   useEffect(() => {
@@ -77,18 +117,23 @@ export const NotificationProvider = ({ children }) => {
         return [item, ...prev];
       });
 
-      // Play chime & show toast if created by someone else / system
+      // Play chime, show toast, and trigger native OS/browser notification
       if (!isReadByMe) {
         playNotificationSound();
         notify.success(item.title);
+        sendBrowserNotification(item.title, {
+          body: item.message || "New floor update on The Grid.",
+          tag: `notif-${item._id}`,
+          url: item.actionUrl || "/",
+        });
       }
 
-      // If it's an Important Update Modal announcement and not yet acknowledged by this user, queue it immediately!
+      // Queue for bottom-left notification modal if important/critical or modal popup
       if (
         (item.isModalPopup ||
           item.priority === "important" ||
-          item.priority === "critical") &&
-        item.type === "announcement" &&
+          item.priority === "critical" ||
+          item.type === "booking_pending") &&
         !isAckByMe
       ) {
         setModalQueue((prev) => {
@@ -141,6 +186,7 @@ export const NotificationProvider = ({ children }) => {
   );
 
   const activeModalNotification = modalQueue[0] || null;
+  const modalQueueCount = modalQueue.length;
 
   const openDrawer = useCallback(() => setIsDrawerOpen(true), []);
   const closeDrawer = useCallback(() => setIsDrawerOpen(false), []);
@@ -151,14 +197,18 @@ export const NotificationProvider = ({ children }) => {
     );
     try {
       await notificationService.markAsRead(id);
-    } catch (_) {}
+    } catch {
+      // Ignore network hiccup
+    }
   }, []);
 
   const markAllAsRead = useCallback(async () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
     try {
       await notificationService.markAllAsRead();
-    } catch (_) {}
+    } catch {
+      // Ignore network hiccup
+    }
   }, []);
 
   const acknowledgeModal = useCallback(async (id) => {
@@ -170,7 +220,9 @@ export const NotificationProvider = ({ children }) => {
     );
     try {
       await notificationService.acknowledgeModal(id);
-    } catch (_) {}
+    } catch {
+      // Ignore network hiccup
+    }
   }, []);
 
   const deleteNotification = useCallback(async (id) => {
@@ -178,7 +230,9 @@ export const NotificationProvider = ({ children }) => {
     setModalQueue((prev) => prev.filter((m) => m._id !== id));
     try {
       await notificationService.deleteNotification(id);
-    } catch (_) {}
+    } catch {
+      // Ignore network hiccup
+    }
   }, []);
 
   return (
@@ -191,6 +245,9 @@ export const NotificationProvider = ({ children }) => {
         openDrawer,
         closeDrawer,
         activeModalNotification,
+        modalQueueCount,
+        permissionStatus,
+        requestPermission,
         fetchNotifications,
         markAsRead,
         markAllAsRead,
@@ -203,4 +260,5 @@ export const NotificationProvider = ({ children }) => {
   );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useNotifications = () => useContext(NotificationContext);

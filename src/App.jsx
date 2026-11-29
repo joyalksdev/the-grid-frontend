@@ -10,6 +10,10 @@ import { NotificationProvider } from "./context/NotificationContext";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import NotificationDrawer from "./components/notifications/NotificationDrawer";
 import ImportantNotificationModal from "./components/notifications/ImportantNotificationModal";
+import {
+  ErrorBoundary,
+  GlobalErrorCatcher,
+} from "./components/common/ErrorBoundary";
 
 import RootLayout from "./components/layout/RootLayout";
 import AdminLayout from "./components/layout/AdminLayout";
@@ -35,6 +39,7 @@ const GamesManagement = lazy(() => import("./pages/admin/GamesManagement"));
 const BookingsPage = lazy(() => import("./pages/admin/BookingsPage"));
 const CreateBookingPage = lazy(() => import("./pages/admin/CreateBookingPage"));
 const NotificationsPage = lazy(() => import("./pages/admin/NotificationsPage"));
+const DeveloperToolsPage = lazy(() => import("./pages/admin/DeveloperToolsPage"));
 
 function FullScreenLoader() {
   return (
@@ -186,6 +191,14 @@ function MainAppRoutes() {
                 }
               >
                 <Hardware />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/devtools"
+            element={
+              <Suspense fallback={<PageFallback />}>
+                <DeveloperToolsPage />
               </Suspense>
             }
           />
@@ -379,7 +392,10 @@ export default function App() {
                   <NotificationProvider>
                     <TimerProvider>
                       <PricingProvider>
-                        <MainAppRoutes />
+                        <GlobalErrorCatcher />
+                        <ErrorBoundary>
+                          <MainAppRoutes />
+                        </ErrorBoundary>
                         <NotificationDrawer />
                         <ImportantNotificationModal />
                       </PricingProvider>

@@ -1,6 +1,7 @@
 // src/context/AuthContext.jsx
 import { createContext, useContext, useState, useEffect } from 'react';
 import { authService } from '../services/authService';
+import { socket } from '../services/socket';
 
 const AuthContext = createContext(null);
 
@@ -14,7 +15,7 @@ export const AuthProvider = ({ children }) => {
       try {
         const data = await authService.getMe();
         setUser(data.user);
-      } catch (err) {
+      } catch {
         setUser(null); // Cookie is missing, invalid, or expired
       } finally {
         setLoading(false);
@@ -32,6 +33,9 @@ export const AuthProvider = ({ children }) => {
 
   const logout = async () => {
     try {
+      if (user?._id && socket?.connected) {
+        socket.emit('leave_user', { userId: user._id });
+      }
       await authService.logout();
     } finally {
       setUser(null); // Clear local state regardless of API failure
@@ -55,6 +59,7 @@ export const AuthProvider = ({ children }) => {
   );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (!context) {

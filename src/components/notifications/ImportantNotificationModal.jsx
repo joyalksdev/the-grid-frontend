@@ -1,30 +1,72 @@
 // src/components/notifications/ImportantNotificationModal.jsx
-import React from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Megaphone,
   WarningCircle,
+  CalendarCheck,
+  BellRinging,
   Check,
   ArrowUpRight,
+  X,
 } from "@phosphor-icons/react";
 import { useNotifications } from "../../context/NotificationContext";
+import { useAuth } from "../../context/AuthContext";
 
 export default function ImportantNotificationModal() {
-  const { activeModalNotification, acknowledgeModal } = useNotifications();
+  const {
+    activeModalNotification,
+    modalQueueCount,
+    acknowledgeModal,
+    permissionStatus,
+    requestPermission,
+  } = useNotifications();
+  const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
 
-  if (!activeModalNotification) return null;
+  const [permissionPromptDismissed, setPermissionPromptDismissed] = useState(
+    () => {
+      try {
+        return sessionStorage.getItem("grid_notif_prompt_dismissed") === "1";
+      } catch {
+        return false;
+      }
+    }
+  );
 
-  const isCritical = activeModalNotification.priority === "critical";
+  const dismissPermissionPrompt = () => {
+    setPermissionPromptDismissed(true);
+    try {
+      sessionStorage.setItem("grid_notif_prompt_dismissed", "1");
+    } catch {
+      // ignore storage error
+    }
+  };
+
+  const showPermissionCard =
+    isAuthenticated &&
+    !activeModalNotification &&
+    permissionStatus === "default" &&
+    !permissionPromptDismissed;
+
+  if (!activeModalNotification && !showPermissionCard) return null;
+
+  const isCritical = activeModalNotification?.priority === "critical";
+  const isBooking = String(activeModalNotification?.type || "").startsWith(
+    "booking"
+  );
 
   const handleAcknowledge = () => {
-    acknowledgeModal(activeModalNotification._id);
+    if (activeModalNotification?._id) {
+      acknowledgeModal(activeModalNotification._id);
+    }
   };
 
   const handleOpenLink = () => {
+    if (!activeModalNotification) return;
     const url = activeModalNotification.actionUrl;
     acknowledgeModal(activeModalNotification._id);
     if (url) {
@@ -33,104 +75,185 @@ export default function ImportantNotificationModal() {
   };
 
   return createPortal(
-    <AnimatePresence>
-      <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 font-body">
+    <AnimatePresence mode="wait">
+      {activeModalNotification ? (
         <motion.div
-          aria-hidden="true"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: reduceMotion ? 0 : 0.18 }}
-          className="absolute inset-0 bg-black/75 backdrop-blur-xs"
-        />
-
-        <motion.div
+          key={`modal-${activeModalNotification._id}`}
           role="alertdialog"
-          aria-modal="true"
-          initial={{ opacity: 0, scale: 0.96, y: 8 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 8 }}
+          aria-live="assertive"
+          initial={{ opacity: 0, y: 18, x: -8, scale: 0.97 }}
+          animate={{ opacity: 1, y: 0, x: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 14, scale: 0.97 }}
           transition={
             reduceMotion
               ? { duration: 0 }
-              : { type: "spring", damping: 32, stiffness: 360 }
+              : { type: "spring", damping: 30, stiffness: 380 }
           }
-          className={`relative z-10 w-full max-w-md overflow-hidden rounded-xl border bg-card-panel shadow-2xl shadow-black/80 ${
-            isCritical ? "border-occupied/50" : "border-border-divider"
+          className={`fixed bottom-20 left-3.5 z-[1000] w-[calc(100vw-1.75rem)] max-w-sm overflow-hidden rounded-2xl border bg-[#0b0e17]/95 font-body text-main shadow-[0_24px_60px_rgba(0,0,0,0.85),inset_0_1px_0_0_rgba(255,255,255,0.08)] backdrop-blur-xl sm:left-5 lg:bottom-5 ${
+            isCritical
+              ? "border-occupied/50"
+              : isBooking
+              ? "border-amber-400/40"
+              : "border-white/[0.12]"
           }`}
         >
-          {/* Header */}
-          <div className="flex items-center justify-between border-b border-border-divider px-5 py-3.5">
+          {/* Top Accent Hairline */}
+          <div
+            className={`h-0.5 w-full ${
+              isCritical
+                ? "bg-occupied"
+                : isBooking
+                ? "bg-amber-400"
+                : "bg-primary-cyan"
+            }`}
+          />
+
+          {/* Compact Header */}
+          <div className="flex items-center justify-between border-b border-white/[0.06] bg-[#070910]/80 px-4 py-2.5">
             <div className="flex items-center gap-2">
-              <div
-                className={`grid size-7 place-items-center rounded-lg border ${
+              <span
+                className={`grid size-6 place-items-center rounded-lg border ${
                   isCritical
-                    ? "border-occupied/30 bg-occupied/10 text-occupied"
-                    : "border-primary-cyan/30 bg-primary-cyan/10 text-primary-cyan"
+                    ? "border-occupied/35 bg-occupied/12 text-occupied"
+                    : isBooking
+                    ? "border-amber-400/35 bg-amber-400/12 text-amber-300"
+                    : "border-primary-cyan/35 bg-primary-cyan/12 text-primary-cyan"
                 }`}
               >
                 {isCritical ? (
-                  <WarningCircle size={16} weight="fill" />
+                  <WarningCircle size={14} weight="fill" />
+                ) : isBooking ? (
+                  <CalendarCheck size={14} weight="fill" />
                 ) : (
-                  <Megaphone size={16} weight="fill" />
+                  <Megaphone size={14} weight="fill" />
                 )}
-              </div>
-              <span className="font-heading text-sm font-bold tracking-wide text-main">
-                {isCritical ? "Urgent Notice" : "Staff Announcement"}
               </span>
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-main">
+                {isCritical
+                  ? "Critical Alert"
+                  : isBooking
+                  ? "Booking Lock"
+                  : "Floor Broadcast"}
+              </span>
+              {modalQueueCount > 1 && (
+                <span className="rounded-full border border-white/[0.1] bg-white/[0.06] px-1.5 py-0.2 font-mono text-[9px] font-bold text-sub">
+                  1/{modalQueueCount}
+                </span>
+              )}
             </div>
 
             <span className="font-mono text-[10px] text-sub">
-              {activeModalNotification.createdByName || "Admin"} ·{" "}
-              {new Date(
-                activeModalNotification.createdAt || Date.now()
-              ).toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
+              {activeModalNotification.createdByName || "Admin"}
+              {activeModalNotification.createdAt
+                ? ` · ${new Date(
+                    activeModalNotification.createdAt
+                  ).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}`
+                : ""}
             </span>
           </div>
 
-          {/* Content */}
-          <div className="space-y-4 p-5">
+          {/* Body */}
+          <div className="space-y-3 p-4">
             <div>
-              <h2 className="font-heading text-lg font-bold text-main">
+              <h3 className="font-heading text-sm font-bold leading-snug text-main">
                 {activeModalNotification.title}
-              </h2>
-              <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-sub">
+              </h3>
+              <p className="mt-1 line-clamp-4 whitespace-pre-line text-xs leading-relaxed text-sub">
                 {activeModalNotification.message}
               </p>
             </div>
 
-            {/* Actions */}
-            <div className="flex items-center justify-end gap-2.5 border-t border-border-divider pt-3.5">
+            {/* Bottom Actions */}
+            <div className="flex items-center justify-end gap-2 pt-1">
               {activeModalNotification.actionUrl && (
                 <button
                   type="button"
                   onClick={handleOpenLink}
-                  className="inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-lg border border-border-divider bg-app-bg px-3.5 text-xs font-semibold text-main transition-colors hover:border-sub"
+                  className="inline-flex h-8 cursor-pointer items-center justify-center gap-1 rounded-xl border border-white/[0.1] bg-[#070910] px-3 font-mono text-[11px] font-semibold text-main transition-colors hover:border-white/[0.2]"
                 >
                   <span>Open</span>
-                  <ArrowUpRight size={13} weight="bold" />
+                  <ArrowUpRight size={12} weight="bold" />
                 </button>
               )}
 
               <button
                 type="button"
                 onClick={handleAcknowledge}
-                className={`inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-bold transition-all hover:brightness-110 ${
+                className={`inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3.5 font-mono text-[11px] font-bold transition-all active:scale-[0.98] ${
                   isCritical
-                    ? "bg-occupied text-white"
-                    : "bg-primary-cyan text-app-bg"
+                    ? "bg-occupied text-white hover:brightness-110"
+                    : "bg-white text-[#05070E] hover:bg-white/90"
                 }`}
               >
-                <Check size={14} weight="bold" />
+                <Check size={13} weight="bold" />
                 <span>Acknowledge</span>
               </button>
             </div>
           </div>
         </motion.div>
-      </div>
+      ) : showPermissionCard ? (
+        <motion.div
+          key="permission-prompt-card"
+          role="region"
+          aria-label="Enable notifications"
+          initial={{ opacity: 0, y: 16, x: -6 }}
+          animate={{ opacity: 1, y: 0, x: 0 }}
+          exit={{ opacity: 0, y: 12 }}
+          transition={
+            reduceMotion
+              ? { duration: 0 }
+              : { type: "spring", damping: 32, stiffness: 360 }
+          }
+          className="fixed bottom-20 left-3.5 z-[990] w-[calc(100vw-1.75rem)] max-w-xs overflow-hidden rounded-2xl border border-white/[0.1] bg-[#0b0e17]/95 p-3.5 font-body text-main shadow-[0_20px_50px_rgba(0,0,0,0.8),inset_0_1px_0_0_rgba(255,255,255,0.06)] backdrop-blur-xl sm:left-5 lg:bottom-5"
+        >
+          <div className="flex items-start justify-between gap-2.5">
+            <div className="flex items-start gap-2.5">
+              <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-xl border border-primary-cyan/30 bg-primary-cyan/12 text-primary-cyan">
+                <BellRinging size={15} weight="fill" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-main">
+                  Enable Console Alerts
+                </p>
+                <p className="mt-0.5 text-[11px] leading-relaxed text-sub">
+                  Get instant alerts for new bookings, 5m session warnings, and
+                  time-up checkouts.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={dismissPermissionPrompt}
+              aria-label="Dismiss notification prompt"
+              className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-lg text-sub hover:bg-white/[0.06] hover:text-main"
+            >
+              <X size={13} />
+            </button>
+          </div>
+
+          <div className="mt-3 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={dismissPermissionPrompt}
+              className="h-7.5 cursor-pointer rounded-xl px-2.5 font-mono text-[10px] font-semibold text-sub hover:text-main"
+            >
+              Later
+            </button>
+            <button
+              type="button"
+              onClick={requestPermission}
+              className="inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3 font-mono text-[10px] font-bold text-[#05070E] transition-all hover:bg-white/90 active:scale-[0.98]"
+            >
+              <BellRinging size={12} weight="bold" />
+              <span>Enable Alerts</span>
+            </button>
+          </div>
+        </motion.div>
+      ) : null}
     </AnimatePresence>,
     document.body
   );

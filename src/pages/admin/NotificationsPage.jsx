@@ -9,6 +9,7 @@ import {
   ArrowUpRight,
   Eye,
   CheckCircle,
+  BellRinging,
 } from "@phosphor-icons/react";
 import { useNotifications } from "../../context/NotificationContext";
 import { notificationService } from "../../services/notificationService";
@@ -38,6 +39,8 @@ export default function NotificationsPage() {
     markAsRead,
     markAllAsRead,
     deleteNotification,
+    permissionStatus,
+    requestPermission,
   } = useNotifications();
   const navigate = useNavigate();
 
@@ -127,16 +130,34 @@ export default function NotificationsPage() {
           </p>
         </div>
 
-        {unreadCount > 0 && (
-          <button
-            type="button"
-            onClick={markAllAsRead}
-            className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 self-start rounded-xl border border-white/[0.08] bg-[#0b0e17] px-3 font-mono text-xs font-semibold text-main transition-colors hover:border-white/[0.16] sm:self-auto"
-          >
-            <Checks size={14} className="text-primary-cyan" />
-            <span>Mark All Read</span>
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {permissionStatus === "default" && (
+            <button
+              type="button"
+              onClick={requestPermission}
+              className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border border-primary-cyan/30 bg-primary-cyan/12 px-3 font-mono text-xs font-semibold text-primary-cyan transition-colors hover:bg-primary-cyan/20"
+            >
+              <BellRinging size={14} weight="bold" />
+              <span>Enable Browser Alerts</span>
+            </button>
+          )}
+          {permissionStatus === "granted" && (
+            <span className="inline-flex h-8.5 items-center gap-1.5 rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-3 font-mono text-[11px] font-semibold text-emerald-300">
+              <span className="size-1.5 rounded-full bg-emerald-400" />
+              OS Alerts Enabled
+            </span>
+          )}
+          {unreadCount > 0 && (
+            <button
+              type="button"
+              onClick={markAllAsRead}
+              className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#0b0e17] px-3 font-mono text-xs font-semibold text-main transition-colors hover:border-white/[0.16]"
+            >
+              <Checks size={14} className="text-primary-cyan" />
+              <span>Mark All Read</span>
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">

@@ -309,7 +309,11 @@ export default function Logs() {
 
   const handleOpenProfile = (staffData, operatorName, fallbackName) => {
     if (staffData && typeof staffData === "object" && staffData._id) {
-      setSelectedStaff(staffData);
+      setSelectedStaff({
+        ...staffData,
+        lastActiveAt:
+          staffData.lastActiveAt || staffData.lastActive || staffData.lastLogin || null,
+      });
     } else {
       setSelectedStaff({
         name: operatorName || fallbackName || "System Staff",

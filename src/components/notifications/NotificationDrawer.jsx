@@ -1,5 +1,5 @@
 // src/components/notifications/NotificationDrawer.jsx
-import React, { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -92,6 +92,8 @@ export default function NotificationDrawer() {
     closeDrawer,
     markAsRead,
     markAllAsRead,
+    permissionStatus,
+    requestPermission,
   } = useNotifications();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -219,6 +221,25 @@ export default function NotificationDrawer() {
 
             {/* Segmented Filter Tabs */}
             <div className="border-b border-border-divider bg-app-bg/50 px-5 py-2.5">
+              {permissionStatus === "default" && (
+                <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-primary-cyan/25 bg-primary-cyan/10 px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold text-main">
+                      Push Alerts Off
+                    </p>
+                    <p className="truncate text-[10px] text-sub">
+                      Enable booking &amp; session end alerts
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={requestPermission}
+                    className={`shrink-0 cursor-pointer rounded-lg bg-white px-2.5 py-1 font-mono text-[10px] font-bold text-[#05070E] transition-all hover:bg-white/90 ${FOCUS}`}
+                  >
+                    Allow
+                  </button>
+                </div>
+              )}
               <div className="grid grid-cols-4 gap-1 rounded-lg border border-border-divider bg-card-panel p-1">
                 {TABS.map((tab) => {
                   const active = activeTab === tab.id;

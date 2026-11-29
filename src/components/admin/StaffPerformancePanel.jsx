@@ -28,15 +28,31 @@ export default function StaffPerformancePanel({ staffAnalytics = [] }) {
           <div className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.07] bg-[#070910] sm:hidden">
             {staffAnalytics.map((staff, index) => {
               const hours = Math.round(((staff.totalMinutes || 0) / 60) * 10) / 10;
+              const handle = staff.username ? `@${staff.username}` : null;
               return (
-                <div key={staff.name || index} className="space-y-2 p-3">
+                <div key={staff.userId || staff.name || index} className="space-y-2 p-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-white/[0.07] font-mono text-[10px] font-bold text-main">
-                        {(staff.name || "S").charAt(0).toUpperCase()}
+                      <span className="grid size-6 shrink-0 place-items-center overflow-hidden rounded-full bg-white/[0.07] font-mono text-[10px] font-bold text-main">
+                        {staff.photoUrl ? (
+                          <img
+                            src={staff.photoUrl}
+                            alt=""
+                            className="size-full object-cover"
+                          />
+                        ) : (
+                          (staff.name || "S").charAt(0).toUpperCase()
+                        )}
                       </span>
                       <div>
-                        <p className="text-xs font-semibold text-main">{staff.name}</p>
+                        <p className="text-xs font-semibold text-main">
+                          {handle || staff.name}
+                          {handle && staff.name && (
+                            <span className="ml-1 font-normal text-sub">
+                              · {staff.name}
+                            </span>
+                          )}
+                        </p>
                         <p className="font-mono text-[10px] text-sub">
                           {staff.sessionsLogged} sessions · {hours}h
                         </p>
@@ -88,19 +104,33 @@ export default function StaffPerformancePanel({ staffAnalytics = [] }) {
               <tbody className="divide-y divide-white/[0.06]">
                 {staffAnalytics.map((staff, index) => {
                   const hours = Math.round(((staff.totalMinutes || 0) / 60) * 10) / 10;
+                  const handle = staff.username ? `@${staff.username}` : null;
                   return (
                     <tr
-                      key={staff.name || index}
+                      key={staff.userId || staff.name || index}
                       className="transition-colors hover:bg-white/[0.02]"
                     >
                       <td className="px-3.5 py-2.5">
                         <div className="flex items-center gap-2">
-                          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-white/[0.07] font-mono text-[10px] font-bold text-main">
-                            {(staff.name || "S").charAt(0).toUpperCase()}
+                          <span className="grid size-6 shrink-0 place-items-center overflow-hidden rounded-full bg-white/[0.07] font-mono text-[10px] font-bold text-main">
+                            {staff.photoUrl ? (
+                              <img
+                                src={staff.photoUrl}
+                                alt=""
+                                className="size-full object-cover"
+                              />
+                            ) : (
+                              (staff.name || "S").charAt(0).toUpperCase()
+                            )}
                           </span>
                           <div>
-                            <p className="font-medium text-main">{staff.name}</p>
-                            <p className="font-mono text-[10px] text-sub">{hours}h logged</p>
+                            <p className="font-mono text-xs font-semibold text-main">
+                              {handle || staff.name}
+                            </p>
+                            <p className="font-mono text-[10px] text-sub">
+                              {handle && staff.name ? `${staff.name} · ` : ""}
+                              {hours}h logged
+                            </p>
                           </div>
                         </div>
                       </td>

@@ -21,7 +21,13 @@ import Dropdown from "../../components/ui/Dropdown";
 import { Segmented } from "../../components/ui/PriceCalculator";
 import TaskCardColumn from "../../components/tasks/TaskCardColumn";
 import TaskFormSheet from "../../components/tasks/TaskFormSheet";
-import { TASK_TYPE_ORDER, TASK_TYPES } from "../../components/tasks/taskTypes";
+import {
+  TASK_TYPE_ORDER,
+  TASK_TYPES,
+  WEEKDAYS,
+  getTodayISTDay,
+  getWeekdayInfo,
+} from "../../components/tasks/taskTypes";
 
 const FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan";
@@ -36,6 +42,7 @@ export default function TaskManager() {
   const [resettingDaily, setResettingDaily] = useState(false);
 
   const [activeTab, setActiveTab] = useState("daily");
+  const [weeklyDayFilter, setWeeklyDayFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [assigneeFilter, setAssigneeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -220,8 +227,22 @@ export default function TaskManager() {
     });
   }, [tasks, searchQuery, assigneeFilter, statusFilter]);
 
+  const todayIST = getTodayISTDay();
+  const todayWeekday = getWeekdayInfo(todayIST);
+
   const tasksByType = (type) =>
-    filteredTasks.filter((t) => (t.taskType || "daily") === type);
+    filteredTasks.filter((t) => {
+      if ((t.taskType || "daily") !== type) return false;
+      if (type === "weekly" && weeklyDayFilter !== "all") {
+        const tDay =
+          typeof t.recurringDay === "number" ? t.recurringDay : 1;
+        if (weeklyDayFilter === "today") {
+          return tDay === todayIST;
+        }
+        return tDay === Number(weeklyDayFilter);
+      }
+      return true;
+    });
 
   const stats = useMemo(() => {
     const total = tasks.length;
@@ -231,12 +252,17 @@ export default function TaskManager() {
     const pending = total - completed;
     const completedDaily = tasks.filter(
       (t) =>
-        (t.taskType || "daily") === "daily" &&
+        ((t.taskType || "daily") === "daily" || t.taskType === "weekly") &&
         (t.status === "completed" || t.status === "verified")
     ).length;
+    const dueTodayWeekly = tasks.filter(
+      (t) =>
+        t.taskType === "weekly" &&
+        (typeof t.recurringDay === "number" ? t.recurringDay : 1) === todayIST
+    ).length;
     const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
-    return { total, completed, pending, completedDaily, pct };
-  }, [tasks]);
+    return { total, completed, pending, completedDaily, dueTodayWeekly, pct };
+  }, [tasks, todayIST]);
 
   const activeAssigneeLabel = useMemo(() => {
     if (assigneeFilter === "all") return "All Assignees";
@@ -293,7 +319,12 @@ export default function TaskManager() {
             </span>
           </div>
           <p className="mt-0.5 text-xs text-sub">
-            Daily checklists auto-reset every 24h at midnight IST.
+            Daily checklists auto-reset at midnight IST · Today is{" "}
+            <strong className="font-mono text-fuchsia-300">
+              {todayWeekday.label}
+            </strong>{" "}
+            ({stats.dueTodayWeekly} weekly routine
+            {stats.dueTodayWeekly === 1 ? "" : "s"} active today).
           </p>
         </div>
 
@@ -409,10 +440,47 @@ export default function TaskManager() {
         </div>
       </div>
 
+      {/* Weekly Weekday Strip Filter */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#0b0e17] px-3.5 py-2.5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]">
+        <div className="flex items-center gap-2">
+          <span className="size-2 rounded-full bg-fuchsia-400" />
+          <span className="font-mono text-[11px] font-semibold text-main">
+            Weekly Routines Filter
+          </span>
+          <span className="hidden text-xs text-sub sm:inline">
+            · Staff only see routines matching today ({todayWeekday.label})
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1">
+          {[
+            { id: "all", label: "All Days" },
+            { id: "today", label: `Today (${todayWeekday.short})` },
+            ...WEEKDAYS.map((d) => ({ id: String(d.value), label: d.short })),
+          ].map((pill) => {
+            const active = String(weeklyDayFilter) === pill.id;
+            return (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => setWeeklyDayFilter(pill.id)}
+                className={`cursor-pointer rounded-lg border px-2 py-0.5 font-mono text-[10px] font-semibold transition-colors ${FOCUS} ${
+                  active
+                    ? "border-fuchsia-400/40 bg-fuchsia-500/15 text-fuchsia-200"
+                    : "border-white/[0.06] bg-[#070910] text-sub hover:border-white/[0.14] hover:text-main"
+                }`}
+              >
+                {pill.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {loading ? (
         <Loader
           variant="skeleton-card"
-          lines={3}
+          lines={4}
           text="Loading task columns..."
         />
       ) : (
@@ -440,8 +508,8 @@ export default function TaskManager() {
             />
           </div>
 
-          {/* Desktop: all three columns side by side */}
-          <div className="hidden grid-cols-3 gap-4 md:grid">
+          {/* Desktop: 2x2 on medium screens, 4 columns on XL screens */}
+          <div className="hidden grid-cols-2 gap-4 md:grid xl:grid-cols-4">
             {TASK_TYPE_ORDER.map((type) => (
               <TaskCardColumn
                 key={type}
@@ -460,6 +528,10 @@ export default function TaskManager() {
       )}
 
       <TaskFormSheet
+        key={
+          editingTask?._id ||
+          (formOpen ? `new-${formType}` : "closed")
+        }
         isOpen={formOpen}
         onClose={() => {
           setFormOpen(false);

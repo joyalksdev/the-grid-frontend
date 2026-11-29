@@ -3,7 +3,8 @@ import { useState, useEffect, useId, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Plus,
-  Trash,
+  Archive,
+  ArrowCounterClockwise,
   PencilSimple,
   MagnifyingGlass,
   DotsThreeVertical,
@@ -13,6 +14,7 @@ import {
   ArrowClockwise,
 } from "@phosphor-icons/react";
 import { userService } from "../../services/userService";
+import { useSocket } from "../../context/SocketContext";
 import { notify } from "../../utils/toastController";
 import Sheet, { INPUT_CLASS, PRIMARY_BTN, FOCUS } from "../../components/ui/Sheet";
 import Dropdown from "../../components/ui/Dropdown";
@@ -22,9 +24,10 @@ import Tooltip from "../../components/ui/Tooltip";
 import StaffProfileModal from "../../components/ui/StaffProfileModal";
 
 const ROLE_FILTERS = [
-  { value: "all", label: "All Members" },
+  { value: "all", label: "Active Directory" },
   { value: "admin", label: "Admins" },
   { value: "operator", label: "Operators" },
+  { value: "archived", label: "Archive" },
 ];
 
 const EMPTY_FORM = {
@@ -52,43 +55,69 @@ function formatHandle(user) {
   return `@${String(raw).replace(/^@/, "").toLowerCase()}`;
 }
 
-function formatRelativeActive(isoString) {
+function formatRelativeActive(isoString, isSocketOnline = false, nowMs = Date.now()) {
+  if (isSocketOnline) {
+    return {
+      label: "Online now",
+      isOnlineNow: true,
+      exact: "Connected via live WebSocket session",
+    };
+  }
   if (!isoString) {
-    return { label: "Never active", isOnlineNow: false, exact: "No activity recorded yet" };
+    return {
+      label: "Never active",
+      isOnlineNow: false,
+      exact: "No activity recorded yet",
+    };
   }
   const date = new Date(isoString);
   const ms = date.getTime();
   if (isNaN(ms)) {
-    return { label: "Never active", isOnlineNow: false, exact: "No activity recorded yet" };
+    return {
+      label: "Never active",
+      isOnlineNow: false,
+      exact: "No activity recorded yet",
+    };
   }
 
-  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
-  const exact = date.toLocaleString("en-IN", {
+  const diffSec = Math.max(0, Math.floor((nowMs - ms) / 1000));
+  const exact = `Last active ${date.toLocaleString("en-IN", {
     day: "numeric",
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
     hour12: true,
-  });
+  })}`;
 
-  if (diffSec < 300) {
-    return { label: "Active now", isOnlineNow: true, exact };
+  if (diffSec < 60) {
+    return { label: "Last active just now", isOnlineNow: false, exact };
   }
   if (diffSec < 3600) {
-    return { label: `${Math.floor(diffSec / 60)}m ago`, isOnlineNow: false, exact };
+    return {
+      label: `Last active ${Math.floor(diffSec / 60)}m ago`,
+      isOnlineNow: false,
+      exact,
+    };
   }
   if (diffSec < 86400) {
-    return { label: `${Math.floor(diffSec / 3600)}h ago`, isOnlineNow: false, exact };
+    return {
+      label: `Last active ${Math.floor(diffSec / 3600)}h ago`,
+      isOnlineNow: false,
+      exact,
+    };
   }
   const days = Math.floor(diffSec / 86400);
   if (days === 1) {
-    return { label: "Yesterday", isOnlineNow: false, exact };
+    return { label: "Last active yesterday", isOnlineNow: false, exact };
   }
   if (days < 30) {
-    return { label: `${days}d ago`, isOnlineNow: false, exact };
+    return { label: `Last active ${days}d ago`, isOnlineNow: false, exact };
   }
   return {
-    label: date.toLocaleDateString("en-IN", { month: "short", day: "numeric" }),
+    label: `Last active ${date.toLocaleDateString("en-IN", {
+      month: "short",
+      day: "numeric",
+    })}`,
     isOnlineNow: false,
     exact,
   };
@@ -361,7 +390,15 @@ function UserFormSheet({ isOpen, onClose, editingUser, onSaved }) {
 }
 
 export default function UserManagementPage() {
+  const socketCtx = useSocket();
+  const socket = socketCtx?.socket;
+  const onlineUserSet = useMemo(
+    () => socketCtx?.onlineUserSet || new Set(),
+    [socketCtx?.onlineUserSet]
+  );
+
   const [users, setUsers] = useState([]);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [loading, setLoading] = useState(true);
@@ -369,8 +406,38 @@ export default function UserManagementPage() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
-  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [archiveTarget, setArchiveTarget] = useState(null);
   const [selectedProfile, setSelectedProfile] = useState(null);
+
+  // Live 30s ticker so relative "Last active Xm ago" labels stay fresh
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Subscribe directly to socket presence changes (login / logout)
+  useEffect(() => {
+    if (!socket) return;
+    const onPresenceChange = (payload) => {
+      if (!payload?.userId) return;
+      setUsers((prev) =>
+        prev.map((u) =>
+          String(u._id) === String(payload.userId)
+            ? {
+                ...u,
+                isOnline: Boolean(payload.isOnline),
+                lastActiveAt:
+                  payload.lastActiveAt || new Date().toISOString(),
+              }
+            : u
+        )
+      );
+    };
+    socket.on("user_presence_changed", onPresenceChange);
+    return () => {
+      socket.off("user_presence_changed", onPresenceChange);
+    };
+  }, [socket]);
 
   const fetchUsers = async (silent = false) => {
     try {
@@ -435,29 +502,69 @@ export default function UserManagementPage() {
     }
   };
 
-  const handleDeleteConfirm = async () => {
-    if (!deleteTarget) return;
+  const handleArchiveConfirm = async () => {
+    if (!archiveTarget) return;
+    const isRestoring = Boolean(archiveTarget.isArchived);
     try {
-      await userService.deleteUser(deleteTarget._id);
-      notify.success(`Removed ${formatHandle(deleteTarget)}`);
+      await userService.toggleArchiveUser(archiveTarget._id, !isRestoring);
+      notify.success(
+        isRestoring
+          ? `Restored ${formatHandle(archiveTarget)} to active directory`
+          : `Archived ${formatHandle(archiveTarget)}`
+      );
       fetchUsers(true);
     } catch (err) {
-      notify.error(err.response?.data?.message || "Failed to delete member");
+      notify.error(
+        err.response?.data?.message || "Failed to update archive status"
+      );
     } finally {
-      setDeleteTarget(null);
+      setArchiveTarget(null);
     }
   };
 
-  const { adminCount, operatorCount, activeOperatorCount } = useMemo(() => {
-    const admins = users.filter((u) => isAdminOrOwnerRole(u.role));
-    const operators = users.filter((u) => !isAdminOrOwnerRole(u.role));
+  const handleDirectArchiveToggle = async (member, nextArchivedState) => {
+    try {
+      await userService.toggleArchiveUser(member._id, nextArchivedState);
+      notify.success(
+        nextArchivedState
+          ? `Archived ${formatHandle(member)}`
+          : `Restored ${formatHandle(member)} to active directory`
+      );
+      fetchUsers(true);
+    } catch (err) {
+      notify.error(
+        err.response?.data?.message || "Failed to update archive status"
+      );
+    }
+  };
+
+  const {
+    activeTotalCount,
+    adminCount,
+    operatorCount,
+    activeOperatorCount,
+    onlineOperatorCount,
+    archiveCount,
+  } = useMemo(() => {
+    const activeMembers = users.filter((u) => !u.isArchived);
+    const admins = activeMembers.filter((u) => isAdminOrOwnerRole(u.role));
+    const operators = activeMembers.filter((u) => !isAdminOrOwnerRole(u.role));
     const activeOps = operators.filter((u) => u.isActive !== false);
+    const onlineOps = operators.filter(
+      (u) => onlineUserSet.has(String(u._id)) || u.isOnline
+    );
+    const archivedOrDormant = users.filter(
+      (u) => u.isArchived || u.isInactiveTwoMonths
+    );
     return {
+      activeTotalCount: activeMembers.length,
       adminCount: admins.length,
       operatorCount: operators.length,
       activeOperatorCount: activeOps.length,
+      onlineOperatorCount: onlineOps.length,
+      archiveCount: archivedOrDormant.length,
     };
-  }, [users]);
+  }, [users, onlineUserSet]);
 
   const filteredUsers = useMemo(() => {
     return users.filter((u) => {
@@ -468,13 +575,21 @@ export default function UserManagementPage() {
         u.username?.toLowerCase().includes(q) ||
         u.email?.toLowerCase().includes(q);
 
+      if (!matchesSearch) return false;
+
+      if (roleFilter === "archived") {
+        return Boolean(u.isArchived || u.isInactiveTwoMonths);
+      }
+
+      if (u.isArchived) return false;
+
       const isElevated = isAdminOrOwnerRole(u.role);
       const matchesRole =
         roleFilter === "all" ||
         (roleFilter === "admin" && isElevated) ||
         (roleFilter === "operator" && !isElevated);
 
-      return matchesSearch && matchesRole;
+      return matchesRole;
     });
   }, [users, searchQuery, roleFilter]);
 
@@ -489,12 +604,18 @@ export default function UserManagementPage() {
       onClick: () => openEdit(user),
     },
     { type: "divider" },
-    {
-      label: "Remove Member",
-      icon: <Trash size={14} />,
-      danger: true,
-      onClick: () => setDeleteTarget(user),
-    },
+    user.isArchived
+      ? {
+          label: "Restore Member",
+          icon: <ArrowCounterClockwise size={14} />,
+          onClick: () => handleDirectArchiveToggle(user, false),
+        }
+      : {
+          label: "Archive Member",
+          icon: <Archive size={14} />,
+          danger: true,
+          onClick: () => setArchiveTarget(user),
+        },
   ];
 
   return (
@@ -543,14 +664,14 @@ export default function UserManagementPage() {
       {/* Vercel 1px Hairline Summary Ledger */}
       <section
         aria-label="Team summary"
-        className="grid grid-cols-3 divide-x divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b0e17] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]"
+        className="grid grid-cols-2 divide-x divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b0e17] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] sm:grid-cols-4 sm:divide-y-0"
       >
         <div className="p-3.5 sm:p-4">
           <span className="font-mono text-[10px] uppercase tracking-wider text-sub">
-            Total Directory
+            Active Directory
           </span>
           <p className="mt-1 font-mono text-xl font-bold tabular-nums text-main sm:text-2xl">
-            {users.length}
+            {activeTotalCount}
           </p>
         </div>
 
@@ -564,9 +685,17 @@ export default function UserManagementPage() {
         </div>
 
         <div className="p-3.5 sm:p-4">
-          <span className="font-mono text-[10px] uppercase tracking-wider text-sub">
-            Floor Operators
-          </span>
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-sub">
+              Floor Operators
+            </span>
+            {onlineOperatorCount > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-1.5 py-0.2 font-mono text-[9px] font-bold text-emerald-300">
+                <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                {onlineOperatorCount} live
+              </span>
+            )}
+          </div>
           <p className="mt-1 font-mono text-xl font-bold tabular-nums text-emerald-400 sm:text-2xl">
             {activeOperatorCount}
             <span className="ml-1 text-xs font-normal text-sub">
@@ -574,6 +703,21 @@ export default function UserManagementPage() {
             </span>
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() =>
+            setRoleFilter((prev) => (prev === "archived" ? "all" : "archived"))
+          }
+          className="cursor-pointer p-3.5 text-left transition-colors hover:bg-white/[0.02] sm:p-4"
+        >
+          <span className="font-mono text-[10px] uppercase tracking-wider text-sub">
+            Archive &amp; Dormant
+          </span>
+          <p className="mt-1 font-mono text-xl font-bold tabular-nums text-amber-400 sm:text-2xl">
+            {archiveCount}
+          </p>
+        </button>
       </section>
 
       {/* Search + iOS Segmented Role Switcher */}
@@ -608,7 +752,7 @@ export default function UserManagementPage() {
         <div
           role="tablist"
           aria-label="Filter by role"
-          className="inline-flex items-center gap-0.5 self-start rounded-xl border border-white/[0.08] bg-[#090c14] p-1 sm:self-auto"
+          className="inline-flex flex-wrap items-center gap-0.5 self-start rounded-xl border border-white/[0.08] bg-[#090c14] p-1 sm:self-auto"
         >
           {ROLE_FILTERS.map((r) => {
             const active = roleFilter === r.value;
@@ -619,7 +763,7 @@ export default function UserManagementPage() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setRoleFilter(r.value)}
-                className={`relative cursor-pointer rounded-lg px-3 py-1 font-mono text-[11px] font-semibold transition-colors ${
+                className={`relative flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 font-mono text-[11px] font-semibold transition-colors ${
                   active ? "text-main" : "text-sub hover:text-main"
                 }`}
               >
@@ -631,6 +775,11 @@ export default function UserManagementPage() {
                   />
                 )}
                 <span className="relative z-10">{r.label}</span>
+                {r.value === "archived" && archiveCount > 0 && (
+                  <span className="relative z-10 rounded-full border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.2 font-mono text-[9px] font-bold text-amber-300">
+                    {archiveCount}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -664,8 +813,16 @@ export default function UserManagementPage() {
               {filteredUsers.map((member) => {
                 const isElevated = isAdminOrOwnerRole(member.role);
                 const handle = formatHandle(member);
+                const isSocketOnline =
+                  !isElevated &&
+                  (onlineUserSet.has(String(member._id)) ||
+                    Boolean(member.isOnline));
                 const activity = !isElevated
-                  ? formatRelativeActive(member.lastActiveAt)
+                  ? formatRelativeActive(
+                      member.lastActiveAt,
+                      isSocketOnline,
+                      nowMs
+                    )
                   : null;
 
                 return (
@@ -705,6 +862,16 @@ export default function UserManagementPage() {
                             <span className="truncate text-xs text-sub">
                               · {member.name}
                             </span>
+                            {member.isArchived && (
+                              <span className="inline-flex items-center rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-rose-300">
+                                Archived
+                              </span>
+                            )}
+                            {!member.isArchived && member.isInactiveTwoMonths && (
+                              <span className="inline-flex items-center rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-amber-300">
+                                Inactive 60d+
+                              </span>
+                            )}
                           </div>
                           <p className="mt-0.5 truncate font-mono text-[11px] text-sub/80">
                             {member.email || "No email linked"}
@@ -786,13 +953,36 @@ export default function UserManagementPage() {
                           <RoleBadge role={member.role} />
                         </div>
 
-                        {/* Only show StatusToggle for Operators / Staff — NEVER for Admins / Owners */}
-                        {!isElevated && (
-                          <StatusToggle
-                            checked={member.isActive !== false}
-                            onChange={() => handleToggleStatus(member)}
-                            label={`Toggle access for ${handle}`}
-                          />
+                        {/* Quick Archive / Restore CTA or StatusToggle */}
+                        {member.isArchived ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleDirectArchiveToggle(member, false)
+                            }
+                            className={`inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-2.5 font-mono text-[10px] font-semibold text-emerald-300 transition-colors hover:bg-emerald-400/20 ${FOCUS}`}
+                          >
+                            <ArrowCounterClockwise size={12} weight="bold" />
+                            <span>Restore</span>
+                          </button>
+                        ) : roleFilter === "archived" &&
+                          member.isInactiveTwoMonths ? (
+                          <button
+                            type="button"
+                            onClick={() => setArchiveTarget(member)}
+                            className={`inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-lg border border-amber-400/30 bg-amber-400/10 px-2.5 font-mono text-[10px] font-semibold text-amber-300 transition-colors hover:bg-amber-400/20 ${FOCUS}`}
+                          >
+                            <Archive size={12} weight="bold" />
+                            <span>Archive</span>
+                          </button>
+                        ) : (
+                          !isElevated && (
+                            <StatusToggle
+                              checked={member.isActive !== false}
+                              onChange={() => handleToggleStatus(member)}
+                              label={`Toggle access for ${handle}`}
+                            />
+                          )
                         )}
 
                         <Dropdown
@@ -840,14 +1030,14 @@ export default function UserManagementPage() {
       />
 
       <ConfirmModal
-        isOpen={Boolean(deleteTarget)}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={handleDeleteConfirm}
-        title="Remove Team Member"
-        message={`Remove ${
-          deleteTarget ? formatHandle(deleteTarget) : "this member"
-        } from your workspace? This action cannot be undone.`}
-        confirmText="Remove"
+        isOpen={Boolean(archiveTarget)}
+        onClose={() => setArchiveTarget(null)}
+        onConfirm={handleArchiveConfirm}
+        title="Archive Team Member"
+        message={`Move ${
+          archiveTarget ? formatHandle(archiveTarget) : "this member"
+        } to the workspace archive? Their account login will be revoked while all historical session logs and task links remain safely preserved.`}
+        confirmText="Archive Member"
         danger
       />
     </div>
