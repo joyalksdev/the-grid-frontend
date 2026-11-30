@@ -18,6 +18,7 @@ import {
   SidebarSimple,
   CaretUpDown,
   UserCircle,
+  DeviceMobile,
   DotsNine,
   Check,
 } from "@phosphor-icons/react";
@@ -95,7 +96,14 @@ export default function Sidebar() {
   const profileMenuRef = useRef(null);
 
   const { user, logout } = useAuth();
-  const { unreadCount, openDrawer } = useNotifications();
+  const {
+    unreadCount,
+    openDrawer,
+    isStandalone,
+    triggerInstallApp,
+    permissionStatus,
+    requestPermission,
+  } = useNotifications();
   const location = useLocation();
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
@@ -235,59 +243,64 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* Mobile Top Header Bar */}
-      <header className="sticky top-0 z-40 flex h-13 w-full items-center justify-between border-b border-border-divider/80 bg-app-bg/90 px-4 backdrop-blur-xl lg:hidden">
-        <Link to="/" className="flex items-center gap-2.5">
-          <img
-            src="/logo.png"
-            alt="The Grid"
-            width={22}
-            height={22}
-            className="h-5.5 w-auto object-contain"
-          />
-          <div className="flex items-center gap-2">
-            <span
-              translate="no"
-              className="font-logo text-xs font-bold uppercase tracking-wider text-main"
-            >
-              THE <span className="text-primary-cyan">GRID</span>
-            </span>
-            <span className="rounded border border-border-divider bg-card-panel px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-wider text-sub">
-              Admin
-            </span>
-          </div>
-        </Link>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={openDrawer}
-            aria-label="Open notifications"
-            className={`relative grid size-8 cursor-pointer place-items-center rounded-lg border border-border-divider bg-card-panel text-sub transition-colors hover:border-sub/60 hover:text-main ${FOCUS}`}
-          >
-            <Bell
-              size={15}
-              weight={unreadCount > 0 ? "fill" : "regular"}
-              className={unreadCount > 0 ? "text-primary-cyan" : ""}
-            />
-            {unreadCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary-cyan px-1 font-mono text-[9px] font-bold text-app-bg">
-                {unreadCount > 99 ? "99+" : unreadCount}
-              </span>
-            )}
-          </button>
-
+      {/* Mobile Top Header Bar (iOS Notch & Dynamic Island Safe-Area Aware) */}
+      <header className="sticky top-0 z-50 w-full border-b border-border-divider/80 bg-app-bg/95 pt-[env(safe-area-inset-top,0px)] backdrop-blur-xl select-none lg:hidden">
+        <div className="flex h-13 w-full items-center justify-between px-4">
           <Link
-            to="/profile"
-            aria-label="Account Settings"
-            className={`rounded-full ${FOCUS}`}
+            to="/"
+            className="flex min-h-10 items-center gap-2.5 py-1 touch-manipulation"
           >
-            <UserAvatar
-              src={photoUrl}
-              name={displayName}
-              className="size-7.5 rounded-full text-xs"
+            <img
+              src="/logo.png"
+              alt="The Grid"
+              width={22}
+              height={22}
+              className="h-5.5 w-auto object-contain"
             />
+            <div className="flex items-center gap-2">
+              <span
+                translate="no"
+                className="font-logo text-xs font-bold uppercase tracking-wider text-main"
+              >
+                THE <span className="text-primary-cyan">GRID</span>
+              </span>
+              <span className="rounded border border-border-divider bg-card-panel px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-wider text-sub">
+                Admin
+              </span>
+            </div>
           </Link>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={openDrawer}
+              aria-label="Open notifications"
+              className={`relative grid size-9 cursor-pointer place-items-center rounded-xl border border-border-divider bg-card-panel text-sub transition-colors hover:border-sub/60 hover:text-main active:scale-95 touch-manipulation ${FOCUS}`}
+            >
+              <Bell
+                size={16}
+                weight={unreadCount > 0 ? "fill" : "regular"}
+                className={unreadCount > 0 ? "text-primary-cyan" : ""}
+              />
+              {unreadCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary-cyan px-1 font-mono text-[9px] font-bold text-app-bg">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </button>
+
+            <Link
+              to="/profile"
+              aria-label="Account Settings"
+              className={`grid size-9 place-items-center rounded-full active:scale-95 touch-manipulation ${FOCUS}`}
+            >
+              <UserAvatar
+                src={photoUrl}
+                name={displayName}
+                className="size-8 rounded-full text-xs"
+              />
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -414,7 +427,29 @@ export default function Sidebar() {
             })}
           </div>
 
-          <div className="border-t border-border-divider pt-3">
+          <div className="space-y-2 border-t border-border-divider pt-3">
+            {(!isStandalone || permissionStatus !== "granted") && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuSheetOpen(false);
+                  if (!isStandalone) {
+                    triggerInstallApp();
+                  } else {
+                    requestPermission();
+                  }
+                }}
+                className={`flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-primary-cyan/30 bg-primary-cyan/10 px-3 text-xs font-semibold text-primary-cyan transition-colors hover:bg-primary-cyan/20 ${FOCUS}`}
+              >
+                <DeviceMobile size={15} weight="bold" aria-hidden="true" />
+                <span>
+                  {!isStandalone
+                    ? "Install as Native App & Alerts"
+                    : "Enable Background Push Alerts"}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {

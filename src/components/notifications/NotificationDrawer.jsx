@@ -184,8 +184,8 @@ export default function NotificationDrawer() {
             }
             className="relative z-10 flex h-dvh w-full max-w-md flex-col border-l border-border-divider bg-card-panel text-main shadow-2xl shadow-black/80"
           >
-            {/* Header */}
-            <div className="flex items-center justify-between border-b border-border-divider px-5 py-3.5">
+            {/* Header (Safe-Area Inset Top Aware for iOS Standalone App) */}
+            <div className="flex items-center justify-between border-b border-border-divider px-5 pb-3.5 pt-[max(0.875rem,calc(env(safe-area-inset-top,0px)+0.5rem))]">
               <div className="flex items-center gap-2">
                 <h2 className="font-heading text-base font-bold tracking-wide text-main">
                   Notifications
@@ -221,14 +221,19 @@ export default function NotificationDrawer() {
 
             {/* Segmented Filter Tabs */}
             <div className="border-b border-border-divider bg-app-bg/50 px-5 py-2.5">
-              {permissionStatus === "default" && (
+              {(permissionStatus === "default" ||
+                permissionStatus === "ios_install_required") && (
                 <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-primary-cyan/25 bg-primary-cyan/10 px-3 py-2">
                   <div className="min-w-0">
                     <p className="text-[11px] font-semibold text-main">
-                      Push Alerts Off
+                      {permissionStatus === "ios_install_required"
+                        ? "Install App for iOS Push"
+                        : "Background Push Off"}
                     </p>
                     <p className="truncate text-[10px] text-sub">
-                      Enable booking &amp; session end alerts
+                      {permissionStatus === "ios_install_required"
+                        ? "Add to Home Screen to get alerts when closed"
+                        : "Receive booking & session alerts when closed"}
                     </p>
                   </div>
                   <button
@@ -236,7 +241,9 @@ export default function NotificationDrawer() {
                     onClick={requestPermission}
                     className={`shrink-0 cursor-pointer rounded-lg bg-white px-2.5 py-1 font-mono text-[10px] font-bold text-[#05070E] transition-all hover:bg-white/90 ${FOCUS}`}
                   >
-                    Allow
+                    {permissionStatus === "ios_install_required"
+                      ? "Install Guide"
+                      : "Enable"}
                   </button>
                 </div>
               )}

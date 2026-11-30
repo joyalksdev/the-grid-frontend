@@ -1,5 +1,5 @@
 // src/components/layout/RootLayout.jsx
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { Outlet } from "react-router-dom";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
@@ -45,7 +45,7 @@ export default function RootLayout() {
       </a>
 
       {/* Staff Workspace */}
-      <div className="relative z-10 flex min-h-dvh flex-col pb-16 lg:pb-0">
+      <div className="relative z-10 flex min-h-dvh flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
         <Navbar />
         <main
           id="main-content"

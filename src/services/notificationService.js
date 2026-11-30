@@ -31,4 +31,21 @@ export const notificationService = {
     const response = await API.delete(`/notifications/${id}`);
     return response.data;
   },
+
+  getPushPublicKey: async () => {
+    const response = await API.get("/notifications/push-key");
+    return response.data?.publicKey;
+  },
+
+  subscribePush: async (payload) => {
+    const response = await API.post("/notifications/push-subscribe", payload);
+    return response.data;
+  },
+
+  unsubscribePush: async (endpoint) => {
+    const response = await API.post("/notifications/push-unsubscribe", {
+      endpoint,
+    });
+    return response.data;
+  },
 };

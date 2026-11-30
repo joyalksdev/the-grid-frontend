@@ -1,5 +1,5 @@
-// public/sw.js — The Grid PWA Service Worker & Native Notification Handler
-const CACHE_NAME = "the-grid-shell-v1";
+// public/sw.js — The Grid PWA Service Worker & Background Web Push Handler
+const CACHE_NAME = "the-grid-shell-v2";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -24,11 +24,52 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/socket.io/")) {
+  if (
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/socket.io/")
+  ) {
     return;
   }
   event.respondWith(
     fetch(event.request).catch(() => caches.match(event.request))
+  );
+});
+
+// Background Web Push listener — wakes up iOS (16.4+ Home Screen App) & Android even when app is completely closed
+self.addEventListener("push", (event) => {
+  let payload = {
+    title: "The Grid — Console Alert",
+    body: "New floor activity or session update.",
+    url: "/",
+    tag: "grid-push",
+    icon: "/logo.png",
+    badge: "/logo.png",
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = { ...payload, ...parsed };
+    } catch {
+      payload.body = event.data.text() || payload.body;
+    }
+  }
+
+  const options = {
+    body: payload.body,
+    icon: payload.icon || "/logo.png",
+    badge: payload.badge || "/logo.png",
+    tag: payload.tag || `grid-${Date.now()}`,
+    renotify: true,
+    requireInteraction: payload.priority === "critical",
+    vibrate: [180, 80, 180],
+    data: {
+      url: payload.url || "/",
+    },
+  };
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, options)
   );
 });
 

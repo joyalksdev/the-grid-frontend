@@ -41,6 +41,8 @@ export default function NotificationsPage() {
     deleteNotification,
     permissionStatus,
     requestPermission,
+    isStandalone,
+    openInstallGuide,
   } = useNotifications();
   const navigate = useNavigate();
 
@@ -131,20 +133,34 @@ export default function NotificationsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {permissionStatus === "default" && (
+          {!isStandalone && (
+            <button
+              type="button"
+              onClick={openInstallGuide}
+              className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#0b0e17] px-3 font-mono text-xs font-semibold text-main transition-colors hover:border-white/[0.2]"
+            >
+              <span>Install Mobile App</span>
+            </button>
+          )}
+          {(permissionStatus === "default" ||
+            permissionStatus === "ios_install_required") && (
             <button
               type="button"
               onClick={requestPermission}
               className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border border-primary-cyan/30 bg-primary-cyan/12 px-3 font-mono text-xs font-semibold text-primary-cyan transition-colors hover:bg-primary-cyan/20"
             >
               <BellRinging size={14} weight="bold" />
-              <span>Enable Browser Alerts</span>
+              <span>
+                {permissionStatus === "ios_install_required"
+                  ? "Setup iOS Push Alerts"
+                  : "Enable Background Push"}
+              </span>
             </button>
           )}
           {permissionStatus === "granted" && (
             <span className="inline-flex h-8.5 items-center gap-1.5 rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-3 font-mono text-[11px] font-semibold text-emerald-300">
-              <span className="size-1.5 rounded-full bg-emerald-400" />
-              OS Alerts Enabled
+              <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              Background Push Active
             </span>
           )}
           {unreadCount > 0 && (

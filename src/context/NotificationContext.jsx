@@ -16,6 +16,9 @@ import {
   getBrowserNotificationPermission,
   requestBrowserNotificationPermission,
   sendBrowserNotification,
+  syncBackgroundPushSubscription,
+  isIOSDevice,
+  isStandalonePWA,
 } from "../utils/browserNotifications";
 
 const NotificationContext = createContext(null);
@@ -27,24 +30,89 @@ export const NotificationProvider = ({ children }) => {
   const [notifications, setNotifications] = useState([]);
   const [modalQueue, setModalQueue] = useState([]);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isInstallGuideOpen, setIsInstallGuideOpen] = useState(false);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
+  const [isStandalone, setIsStandalone] = useState(() => isStandalonePWA());
   const [loading, setLoading] = useState(false);
   const [permissionStatus, setPermissionStatus] = useState(() =>
     getBrowserNotificationPermission()
   );
 
   const userId = String(user?._id || user?.id || "");
+  const isIOS = useMemo(() => isIOSDevice(), []);
+
+  // Listen for Android / Desktop Chrome PWA beforeinstallprompt & display-mode changes
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    };
+
+    const handleAppInstalled = () => {
+      setDeferredInstallPrompt(null);
+      setIsStandalone(true);
+      setIsInstallGuideOpen(false);
+      notify.success("The Grid installed to Home Screen");
+    };
+
+    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    window.addEventListener("appinstalled", handleAppInstalled);
+
+    return () => {
+      window.removeEventListener(
+        "beforeinstallprompt",
+        handleBeforeInstallPrompt
+      );
+      window.removeEventListener("appinstalled", handleAppInstalled);
+    };
+  }, []);
+
+  // Automatically sync background Web Push subscription when logged in and permission is granted
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    if (permissionStatus === "granted") {
+      syncBackgroundPushSubscription().catch(() => {});
+    }
+  }, [isAuthenticated, permissionStatus]);
+
+  const openInstallGuide = useCallback(() => setIsInstallGuideOpen(true), []);
+  const closeInstallGuide = useCallback(() => setIsInstallGuideOpen(false), []);
+
+  const triggerInstallApp = useCallback(async () => {
+    if (deferredInstallPrompt) {
+      try {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice?.outcome === "accepted") {
+          setDeferredInstallPrompt(null);
+          setIsStandalone(true);
+        }
+        return;
+      } catch {
+        // Fallback to manual guide sheet
+      }
+    }
+    setIsInstallGuideOpen(true);
+  }, [deferredInstallPrompt]);
 
   const requestPermission = useCallback(async () => {
     const result = await requestBrowserNotificationPermission();
     setPermissionStatus(result);
+
+    if (result === "ios_install_required") {
+      setIsInstallGuideOpen(true);
+      return result;
+    }
+
     if (result === "granted") {
-      notify.success("System notifications enabled");
-      sendBrowserNotification("The Grid — Console Alerts Active", {
-        body: "You will now receive live booking, session timer, and floor alerts.",
+      await syncBackgroundPushSubscription();
+      notify.success("Background push alerts enabled");
+      sendBrowserNotification("The Grid — Background Alerts Active", {
+        body: "You will now receive booking and session alerts even when the app is closed.",
         tag: "grid-permission-granted",
       });
     } else if (result === "denied") {
-      notify.error("Browser notifications are blocked in site settings");
+      notify.error("Notifications are blocked in your device/browser settings");
     }
     return result;
   }, []);
@@ -117,15 +185,17 @@ export const NotificationProvider = ({ children }) => {
         return [item, ...prev];
       });
 
-      // Play chime, show toast, and trigger native OS/browser notification
+      // Play chime, show toast, and trigger foreground notification if app is open
       if (!isReadByMe) {
         playNotificationSound();
         notify.success(item.title);
-        sendBrowserNotification(item.title, {
-          body: item.message || "New floor update on The Grid.",
-          tag: `notif-${item._id}`,
-          url: item.actionUrl || "/",
-        });
+        if (document.visibilityState === "visible") {
+          sendBrowserNotification(item.title, {
+            body: item.message || "New floor update on The Grid.",
+            tag: `notif-${item._id}`,
+            url: item.actionUrl || "/",
+          });
+        }
       }
 
       // Queue for bottom-left notification modal if important/critical or modal popup
@@ -248,6 +318,13 @@ export const NotificationProvider = ({ children }) => {
         modalQueueCount,
         permissionStatus,
         requestPermission,
+        isIOS,
+        isStandalone,
+        canInstallNative: Boolean(deferredInstallPrompt),
+        isInstallGuideOpen,
+        openInstallGuide,
+        closeInstallGuide,
+        triggerInstallApp,
         fetchNotifications,
         markAsRead,
         markAllAsRead,
