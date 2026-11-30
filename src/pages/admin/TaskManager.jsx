@@ -115,6 +115,7 @@ export default function TaskManager() {
     socket.on("task_updated", handleTaskUpdated);
     socket.on("task_deleted", handleTaskDeleted);
     socket.on("tasks_rolled_over", handleRollover);
+    window.addEventListener("grid:refresh-app", handleRollover);
 
     return () => {
       active = false;
@@ -123,6 +124,7 @@ export default function TaskManager() {
       socket.off("task_updated", handleTaskUpdated);
       socket.off("task_deleted", handleTaskDeleted);
       socket.off("tasks_rolled_over", handleRollover);
+      window.removeEventListener("grid:refresh-app", handleRollover);
     };
   }, [fetchData]);
 

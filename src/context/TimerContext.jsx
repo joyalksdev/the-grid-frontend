@@ -10,22 +10,43 @@ import {
 } from "react";
 import { notify } from "../utils/toastController";
 import { screenService } from "../services/screenService";
+import { ensureSocketConnected } from "../services/socket";
 import { useSocket } from "./SocketContext";
 import { sendBrowserNotification } from "../utils/browserNotifications";
 
 const TimerContext = createContext();
 
+function isSameScreen(a, b) {
+  if (!a || !b) return false;
+  if (
+    a.screenId !== undefined &&
+    b.screenId !== undefined &&
+    String(a.screenId) === String(b.screenId)
+  ) {
+    return true;
+  }
+  const aId = a._id ?? a.id;
+  const bId = b._id ?? b.id;
+  return Boolean(aId && bId && String(aId) === String(bId));
+}
+
 export function TimerProvider({ children }) {
   const [screens, setScreens] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState(() => Date.now());
   const alertedSessions = useRef(new Set());
   const warningAlertedSessions = useRef(new Set());
 
   const socketContext = useSocket();
   const socket = socketContext?.socket;
 
-  const fetchScreens = useCallback(async () => {
+  const fetchScreens = useCallback(async (silent = false) => {
     try {
+      if (silent) {
+        setRefreshing(true);
+      }
+      ensureSocketConnected();
       const response = await screenService.getAllScreens();
 
       const screensData = Array.isArray(response)
@@ -33,19 +54,26 @@ export function TimerProvider({ children }) {
         : response?.screens || response?.data || [];
 
       setScreens(screensData);
+      setLastSyncedAt(Date.now());
+      return screensData;
     } catch (err) {
       console.error("Error fetching screens:", err);
-      setScreens([]);
-      notify.error(
-        err.response?.data?.error ||
-          err.message ||
-          "Failed to fetch station statuses"
-      );
+      if (!silent) {
+        setScreens([]);
+        notify.error(
+          err.response?.data?.error ||
+            err.message ||
+            "Failed to fetch station statuses"
+        );
+      }
+      return null;
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
+  // Initial load
   useEffect(() => {
     let active = true;
     screenService
@@ -56,6 +84,7 @@ export function TimerProvider({ children }) {
           ? response
           : response?.screens || response?.data || [];
         setScreens(screensData);
+        setLastSyncedAt(Date.now());
       })
       .catch((err) => {
         if (!active) return;
@@ -75,18 +104,86 @@ export function TimerProvider({ children }) {
     };
   }, []);
 
+  // Mobile PWA & Multi-Device Resilience:
+  // Re-sync screens automatically when socket reconnects, app returns from background (iOS/Android),
+  // window regains focus, network comes back online, and every 15s while visible.
+  useEffect(() => {
+    const syncSilently = () => {
+      ensureSocketConnected();
+      screenService
+        .getAllScreens()
+        .then((response) => {
+          const screensData = Array.isArray(response)
+            ? response
+            : response?.screens || response?.data || [];
+          setScreens(screensData);
+          setLastSyncedAt(Date.now());
+        })
+        .catch(() => {});
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        syncSilently();
+      }
+    };
+
+    const handleFocus = () => syncSilently();
+    const handleOnline = () => syncSilently();
+    const handlePageShow = () => syncSilently();
+    const handleCustomAppRefresh = () => {
+      fetchScreens(true);
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("focus", handleFocus);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("pageshow", handlePageShow);
+    window.addEventListener("grid:refresh-app", handleCustomAppRefresh);
+
+    // 15-second heartbeat poll while app is visible so missed socket packets on mobile networks self-heal
+    const pollInterval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        syncSilently();
+      }
+    }, 15000);
+
+    return () => {
+      clearInterval(pollInterval);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("pageshow", handlePageShow);
+      window.removeEventListener("grid:refresh-app", handleCustomAppRefresh);
+    };
+  }, [fetchScreens]);
+
   // Real-time WebSocket event handling & notifications
   useEffect(() => {
     if (!socket) return;
 
+    const handleSocketConnect = () => {
+      // Whenever socket connects or reconnects after iOS/Android sleep, immediately pull latest screens
+      screenService
+        .getAllScreens()
+        .then((response) => {
+          const screensData = Array.isArray(response)
+            ? response
+            : response?.screens || response?.data || [];
+          setScreens(screensData);
+          setLastSyncedAt(Date.now());
+        })
+        .catch(() => {});
+    };
+
     const handleScreenUpdated = (updatedScreen) => {
+      if (!updatedScreen) return;
+      setLastSyncedAt(Date.now());
+
       setScreens((prevScreens) => {
-        const oldScreen = prevScreens.find((s) => {
-          const sId = s.screenId ?? s.id ?? s._id;
-          const uId =
-            updatedScreen.screenId ?? updatedScreen.id ?? updatedScreen._id;
-          return sId === uId;
-        });
+        const oldScreen = prevScreens.find((s) =>
+          isSameScreen(s, updatedScreen)
+        );
 
         if (oldScreen) {
           const name = updatedScreen.name || oldScreen.name || "Station";
@@ -98,11 +195,13 @@ export function TimerProvider({ children }) {
           ) {
             const player = updatedScreen.activeSession?.player || "Guest";
             notify.success(`Session started for ${player} on ${name}`);
-            sendBrowserNotification(`Session Started · ${name}`, {
-              body: `${player} is now active on ${name}.`,
-              tag: `session-start-${updatedScreen._id || name}`,
-              url: "/screens",
-            });
+            if (document.visibilityState === "visible") {
+              sendBrowserNotification(`Session Started · ${name}`, {
+                body: `${player} is now active on ${name}.`,
+                tag: `session-start-${updatedScreen._id || name}`,
+                url: "/screens",
+              });
+            }
           }
           // 2. Session Checked Out / Ended
           else if (
@@ -111,13 +210,15 @@ export function TimerProvider({ children }) {
           ) {
             notify.checkout(
               `${name} Checkout`,
-              "Station has been successfully checked out."
+              "Station has been checked out."
             );
-            sendBrowserNotification(`${name} Checked Out`, {
-              body: "Station session completed and logged.",
-              tag: `session-checkout-${updatedScreen._id || name}`,
-              url: "/logs",
-            });
+            if (document.visibilityState === "visible") {
+              sendBrowserNotification(`${name} Checked Out`, {
+                body: "Station session completed and logged.",
+                tag: `session-checkout-${updatedScreen._id || name}`,
+                url: "/logs",
+              });
+            }
           }
           // 3. Session Extended
           else if (
@@ -139,23 +240,25 @@ export function TimerProvider({ children }) {
           }
         }
 
-        return prevScreens.map((screen) => {
-          const sId = screen.screenId ?? screen.id ?? screen._id;
-          const uId =
-            updatedScreen.screenId ?? updatedScreen.id ?? updatedScreen._id;
-          return sId === uId ? updatedScreen : screen;
-        });
+        return prevScreens.map((screen) =>
+          isSameScreen(screen, updatedScreen) ? updatedScreen : screen
+        );
       });
     };
 
     const handleScreensUpdated = (updatedScreens) => {
-      setScreens(updatedScreens);
+      if (Array.isArray(updatedScreens)) {
+        setScreens(updatedScreens);
+        setLastSyncedAt(Date.now());
+      }
     };
 
+    socket.on("connect", handleSocketConnect);
     socket.on("screen_updated", handleScreenUpdated);
     socket.on("screens_updated", handleScreensUpdated);
 
     return () => {
+      socket.off("connect", handleSocketConnect);
       socket.off("screen_updated", handleScreenUpdated);
       socket.off("screens_updated", handleScreensUpdated);
     };
@@ -183,22 +286,26 @@ export function TimerProvider({ children }) {
             !warningAlertedSessions.current.has(sessionKey)
           ) {
             warningAlertedSessions.current.add(sessionKey);
-            sendBrowserNotification(`Ending Soon · ${screen.name}`, {
-              body: `${player}'s session on ${screen.name} has 5 minutes remaining.`,
-              tag: `session-warn-${sessionKey}`,
-              url: "/screens",
-            });
+            if (document.visibilityState === "visible") {
+              sendBrowserNotification(`Ending Soon · ${screen.name}`, {
+                body: `${player}'s session on ${screen.name} has 5 minutes remaining.`,
+                tag: `session-warn-${sessionKey}`,
+                url: "/screens",
+              });
+            }
           }
 
           // Time Up Alert
           if (endMs <= nowMs && !alertedSessions.current.has(sessionKey)) {
             alertedSessions.current.add(sessionKey);
             notify.timeUp(screen.name, "Ready for checkout.");
-            sendBrowserNotification(`Time Up · ${screen.name}`, {
-              body: `${player}'s session on ${screen.name} has ended and is ready for checkout.`,
-              tag: `session-timeup-${sessionKey}`,
-              url: "/screens",
-            });
+            if (document.visibilityState === "visible") {
+              sendBrowserNotification(`Time Up · ${screen.name}`, {
+                body: `${player}'s session on ${screen.name} has ended and is ready for checkout.`,
+                tag: `session-timeup-${sessionKey}`,
+                url: "/screens",
+              });
+            }
           }
         }
       });
@@ -209,8 +316,19 @@ export function TimerProvider({ children }) {
 
   const startSession = async (sessionData) => {
     try {
-      await screenService.startSession(sessionData.screenId, sessionData);
+      const res = await screenService.startSession(
+        sessionData.screenId,
+        sessionData
+      );
+      if (res?.screen) {
+        setScreens((prev) =>
+          prev.map((s) => (isSameScreen(s, res.screen) ? res.screen : s))
+        );
+      } else {
+        await fetchScreens(true);
+      }
     } catch (err) {
+      await fetchScreens(true);
       notify.error(
         err.response?.data?.error || err.message || "Could not start session"
       );
@@ -220,8 +338,18 @@ export function TimerProvider({ children }) {
 
   const extendSession = async (screenId, additionalMinutes = 30) => {
     try {
-      await screenService.extendSession(screenId, { additionalMinutes });
+      const res = await screenService.extendSession(screenId, {
+        additionalMinutes,
+      });
+      if (res?.screen) {
+        setScreens((prev) =>
+          prev.map((s) => (isSameScreen(s, res.screen) ? res.screen : s))
+        );
+      } else {
+        await fetchScreens(true);
+      }
     } catch (err) {
+      await fetchScreens(true);
       notify.error(
         err.response?.data?.error || err.message || "Could not extend session"
       );
@@ -236,15 +364,31 @@ export function TimerProvider({ children }) {
     splitDetails,
   }) => {
     try {
-      await screenService.checkoutSession(screenId, {
+      const res = await screenService.checkoutSession(screenId, {
         finalCost,
         paymentType,
         splitDetails,
       });
+      if (res?.screen) {
+        setScreens((prev) =>
+          prev.map((s) => (isSameScreen(s, res.screen) ? res.screen : s))
+        );
+      } else {
+        await fetchScreens(true);
+      }
     } catch (err) {
-      notify.error(
-        err.response?.data?.error || err.message || "Checkout failed"
-      );
+      const errMsg = err.response?.data?.error || err.message || "";
+      // Always resync live screens immediately if another device already checked out this station
+      await fetchScreens(true);
+
+      if (/no active session/i.test(errMsg)) {
+        notify.success(
+          "Station was already checked out on another device — synced live status"
+        );
+        return;
+      }
+
+      notify.error(errMsg || "Checkout failed");
       throw err;
     }
   };
@@ -254,6 +398,8 @@ export function TimerProvider({ children }) {
       value={{
         screens,
         loading,
+        refreshing,
+        lastSyncedAt,
         fetchScreens,
         startSession,
         extendSession,

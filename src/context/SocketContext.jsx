@@ -1,17 +1,40 @@
 // src/context/SocketContext.jsx
-import { createContext, useContext, useEffect, useState, useMemo } from "react";
-import { socket } from "../services/socket";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useMemo,
+  useCallback,
+} from "react";
+import { socket, ensureSocketConnected } from "../services/socket";
 import { useAuth } from "./AuthContext";
 import { authService } from "../services/authService";
+import { notify } from "../utils/toastController";
 
 const SocketContext = createContext(null);
 
 export const SocketProvider = ({ children }) => {
   const [isConnected, setIsConnected] = useState(socket.connected);
+  const [isRefreshingApp, setIsRefreshingApp] = useState(false);
   const [deactivationMessage, setDeactivationMessage] = useState(null);
   const [onlineUserIds, setOnlineUserIds] = useState([]);
   const [lastPresenceEvent, setLastPresenceEvent] = useState(null);
   const { user } = useAuth();
+  const userId = user?._id;
+
+  const triggerGlobalRefresh = useCallback(() => {
+    setIsRefreshingApp(true);
+    ensureSocketConnected();
+    if (socket.connected && userId) {
+      socket.emit("join_user", { userId });
+    }
+    window.dispatchEvent(new CustomEvent("grid:refresh-app"));
+    notify.success("Synced live console state");
+    setTimeout(() => {
+      setIsRefreshingApp(false);
+    }, 650);
+  }, [userId]);
 
   useEffect(() => {
     function onConnect() {
@@ -65,6 +88,20 @@ export const SocketProvider = ({ children }) => {
       socket.emit("join_user", { userId: user._id });
     }
 
+    // Wake up suspended socket immediately when mobile PWA comes back to foreground
+    function onAppWake() {
+      if (document.visibilityState === "hidden") return;
+      ensureSocketConnected();
+      if (socket.connected && user?._id) {
+        socket.emit("join_user", { userId: user._id });
+      }
+    }
+
+    document.addEventListener("visibilitychange", onAppWake);
+    window.addEventListener("focus", onAppWake);
+    window.addEventListener("online", onAppWake);
+    window.addEventListener("pageshow", onAppWake);
+
     // Send periodic activity heartbeat every 45s while connected
     const heartbeatTimer = setInterval(() => {
       if (socket.connected && user?._id && document.visibilityState === "visible") {
@@ -74,6 +111,10 @@ export const SocketProvider = ({ children }) => {
 
     return () => {
       clearInterval(heartbeatTimer);
+      document.removeEventListener("visibilitychange", onAppWake);
+      window.removeEventListener("focus", onAppWake);
+      window.removeEventListener("online", onAppWake);
+      window.removeEventListener("pageshow", onAppWake);
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
       socket.off("account_deactivated", onAccountDeactivated);
@@ -102,6 +143,8 @@ export const SocketProvider = ({ children }) => {
       value={{
         socket,
         isConnected,
+        isRefreshingApp,
+        triggerGlobalRefresh,
         onlineUserIds,
         onlineUserSet,
         lastPresenceEvent,

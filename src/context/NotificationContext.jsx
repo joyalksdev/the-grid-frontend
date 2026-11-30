@@ -239,16 +239,20 @@ export const NotificationProvider = ({ children }) => {
       setModalQueue((prev) => prev.filter((m) => m._id !== id));
     };
 
+    socket.on("connect", fetchNotifications);
     socket.on("notification_created", handleNotificationCreated);
     socket.on("notification_updated", handleNotificationUpdated);
     socket.on("notification_deleted", handleNotificationDeleted);
+    window.addEventListener("grid:refresh-app", fetchNotifications);
 
     return () => {
+      socket.off("connect", fetchNotifications);
       socket.off("notification_created", handleNotificationCreated);
       socket.off("notification_updated", handleNotificationUpdated);
       socket.off("notification_deleted", handleNotificationDeleted);
+      window.removeEventListener("grid:refresh-app", fetchNotifications);
     };
-  }, [socket, isAuthenticated, userId]);
+  }, [socket, isAuthenticated, userId, fetchNotifications]);
 
   const unreadCount = useMemo(
     () => notifications.filter((n) => !n.isRead).length,

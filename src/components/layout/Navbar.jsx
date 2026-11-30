@@ -14,12 +14,14 @@ import {
   CaretUpDown,
   Bell,
   DeviceMobile,
+  ArrowClockwise,
   DotsNine,
   Check,
 } from "@phosphor-icons/react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useAuth } from "../../context/AuthContext";
 import { useNotifications } from "../../context/NotificationContext";
+import { useSocket } from "../../context/SocketContext";
 import { notify } from "../../utils/toastController";
 import Sheet from "../ui/Sheet";
 import ConfirmModal from "../ui/ConfirmModal";
@@ -138,6 +140,7 @@ export default function Navbar() {
     permissionStatus,
     requestPermission,
   } = useNotifications();
+  const { isRefreshingApp, triggerGlobalRefresh } = useSocket();
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
@@ -365,7 +368,23 @@ export default function Navbar() {
             </span>
           </Link>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={triggerGlobalRefresh}
+              aria-label="Sync and refresh app"
+              title="Sync live data"
+              className={`grid size-9 cursor-pointer place-items-center rounded-xl border border-border-divider bg-card-panel text-sub transition-colors hover:text-primary-cyan active:scale-95 touch-manipulation ${FOCUS}`}
+            >
+              <ArrowClockwise
+                size={16}
+                weight="bold"
+                className={
+                  isRefreshingApp ? "animate-spin text-primary-cyan" : ""
+                }
+              />
+            </button>
+
             <button
               type="button"
               onClick={openDrawer}

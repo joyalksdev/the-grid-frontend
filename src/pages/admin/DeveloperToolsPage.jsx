@@ -327,6 +327,7 @@ export default function DeveloperToolsPage() {
     socket.on("service_log_deleted", handleLogDeleted);
     socket.on("service_logs_cleared", handleLogsCleared);
     socket.on("user_presence_changed", handlePresenceRefresh);
+    window.addEventListener("grid:refresh-app", handleLogsCleared);
 
     return () => {
       socket.off("service_log_created", handleLogCreated);
@@ -334,6 +335,7 @@ export default function DeveloperToolsPage() {
       socket.off("service_log_deleted", handleLogDeleted);
       socket.off("service_logs_cleared", handleLogsCleared);
       socket.off("user_presence_changed", handlePresenceRefresh);
+      window.removeEventListener("grid:refresh-app", handleLogsCleared);
     };
   }, [socket, fetchAll]);
 

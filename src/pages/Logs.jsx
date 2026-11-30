@@ -249,6 +249,13 @@ export default function Logs() {
     return () => clearTimeout(timer);
   }, [fetchLogs]);
 
+  useEffect(() => {
+    const handleGlobalRefresh = () => fetchLogs();
+    window.addEventListener("grid:refresh-app", handleGlobalRefresh);
+    return () =>
+      window.removeEventListener("grid:refresh-app", handleGlobalRefresh);
+  }, [fetchLogs]);
+
   const loadMoreLogs = useCallback(() => {
     if (loadingMore || !hasMore) return;
     setLoadingMore(true);

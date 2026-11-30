@@ -1,5 +1,5 @@
 // src/pages/admin/UserManagementPage.jsx
-import { useState, useEffect, useId, useMemo } from "react";
+import { useState, useEffect, useId, useMemo, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Plus,
@@ -415,9 +415,33 @@ export default function UserManagementPage() {
     return () => clearInterval(timer);
   }, []);
 
-  // Subscribe directly to socket presence changes (login / logout)
+  const fetchUsers = useCallback(async (silent = false) => {
+    try {
+      if (!silent) setLoading(true);
+      else setRefreshing(true);
+      const data = await userService.getUsers();
+      setUsers(Array.isArray(data) ? data : []);
+    } catch (err) {
+      notify.error(
+        err.response?.data?.message || "Failed to load team accounts"
+      );
+    } finally {
+      if (!silent) setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  // Subscribe directly to socket presence changes (login / logout) & global refresh
   useEffect(() => {
-    if (!socket) return;
+    const onGlobalRefresh = () => fetchUsers(true);
+    window.addEventListener("grid:refresh-app", onGlobalRefresh);
+
+    if (!socket) {
+      return () => {
+        window.removeEventListener("grid:refresh-app", onGlobalRefresh);
+      };
+    }
+
     const onPresenceChange = (payload) => {
       if (!payload?.userId) return;
       setUsers((prev) =>
@@ -435,25 +459,10 @@ export default function UserManagementPage() {
     };
     socket.on("user_presence_changed", onPresenceChange);
     return () => {
+      window.removeEventListener("grid:refresh-app", onGlobalRefresh);
       socket.off("user_presence_changed", onPresenceChange);
     };
-  }, [socket]);
-
-  const fetchUsers = async (silent = false) => {
-    try {
-      if (!silent) setLoading(true);
-      else setRefreshing(true);
-      const data = await userService.getUsers();
-      setUsers(Array.isArray(data) ? data : []);
-    } catch (err) {
-      notify.error(
-        err.response?.data?.message || "Failed to load team accounts"
-      );
-    } finally {
-      if (!silent) setLoading(false);
-      setRefreshing(false);
-    }
-  };
+  }, [socket, fetchUsers]);
 
   useEffect(() => {
     let active = true;
