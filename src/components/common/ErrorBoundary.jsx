@@ -2,6 +2,7 @@
 import React, { useEffect } from "react";
 import { WarningCircle, ArrowClockwise, House } from "@phosphor-icons/react";
 import { serviceLogService } from "../../services/serviceLogService";
+import { APP_VERSION_LABEL } from "../../config/releases";
 
 /**
  * Global window.onerror and unhandledrejection listener that silently forwards
@@ -31,6 +32,7 @@ export function GlobalErrorCatcher() {
             }`,
           route: window.location.pathname + window.location.search,
           userAgent: navigator.userAgent,
+          appVersion: APP_VERSION_LABEL,
           source: "window_onerror",
         })
         .catch(() => {});
@@ -56,6 +58,7 @@ export function GlobalErrorCatcher() {
           stack: reason?.stack || undefined,
           route: window.location.pathname + window.location.search,
           userAgent: navigator.userAgent,
+          appVersion: APP_VERSION_LABEL,
           source: "unhandledrejection",
         })
         .catch(() => {});
@@ -95,6 +98,7 @@ export class ErrorBoundary extends React.Component {
         componentStack: errorInfo?.componentStack,
         route: window.location.pathname + window.location.search,
         userAgent: navigator.userAgent,
+        appVersion: APP_VERSION_LABEL,
         source: "react_error_boundary",
       })
       .catch(() => {});

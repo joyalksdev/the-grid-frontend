@@ -1,5 +1,5 @@
 // src/components/logs/EditLogModal.jsx
-import React, { useState, useEffect, useId } from "react";
+import { useState, useId } from "react";
 import { logService } from "../../services/logService";
 import { notify } from "../../utils/toastController";
 import Sheet, { INPUT_CLASS, PRIMARY_BTN } from "../ui/Sheet";
@@ -14,11 +14,11 @@ function formatDurationDisplay(mins) {
   return rem === 0 ? `${hours}h` : `${hours}h ${rem}m`;
 }
 
-const LABEL = "mb-1.5 block text-sm font-medium text-main";
+const LABEL = "mb-1.5 block text-xs font-medium text-main";
 const FIELD =
-  "flex h-11 items-center gap-1.5 rounded-lg border border-border-divider bg-app-bg px-3 transition-colors duration-150 motion-reduce:transition-none focus-within:border-primary-cyan focus-within:ring-2 focus-within:ring-primary-cyan/40";
+  "flex h-10 items-center gap-1.5 rounded-xl border border-white/[0.09] bg-[#070910] px-3.5 transition-colors duration-150 motion-reduce:transition-none hover:border-white/[0.16] focus-within:border-primary-cyan/60 focus-within:ring-2 focus-within:ring-primary-cyan/20";
 const FIELD_INPUT =
-  "w-full bg-transparent font-mono text-base font-bold tabular-nums text-main focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
+  "w-full bg-transparent font-mono text-base font-bold tabular-nums text-main focus:outline-none sm:text-xs [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
 
 export default function EditLogModal({ isOpen, onClose, logData, onUpdateComplete }) {
   const playerId = useId();
@@ -28,6 +28,7 @@ export default function EditLogModal({ isOpen, onClose, logData, onUpdateComplet
   const paymentId = useId();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [prevSyncKey, setPrevSyncKey] = useState(null);
   const [formData, setFormData] = useState({
     player: "",
     screen: "",
@@ -36,29 +37,34 @@ export default function EditLogModal({ isOpen, onClose, logData, onUpdateComplet
     payment: "UPI",
   });
 
-  useEffect(() => {
-    if (isOpen && logData) {
-      setFormData({
-        player: logData.player || "",
-        screen: logData.screen || "",
-        duration: logData.duration !== undefined ? String(logData.duration) : "",
-        cost: logData.cost !== undefined ? String(logData.cost) : "",
-        payment: logData.payment || "UPI",
-      });
-    }
-  }, [isOpen, logData]);
+  const syncKey = isOpen && logData ? `${logData._id || logData.id}:${logData.updatedAt || ""}` : null;
+  if (syncKey && syncKey !== prevSyncKey) {
+    setPrevSyncKey(syncKey);
+    setFormData({
+      player: logData.player || "",
+      screen: logData.screen || "",
+      duration: logData.duration !== undefined ? String(logData.duration) : "",
+      cost: logData.cost !== undefined ? String(logData.cost) : "",
+      payment: logData.payment || "UPI",
+    });
+  } else if (!isOpen && prevSyncKey !== null) {
+    setPrevSyncKey(null);
+  }
 
   const set = (key) => (e) => setFormData((f) => ({ ...f, [key]: e.target.value }));
 
-  const logId = logData?._id || logData?.id;
+  const recordId = logData?._id || logData?.id;
+  const displayLogId =
+    logData?.logId ||
+    (logData?.id && !/^[a-f0-9]{24}$/i.test(String(logData.id)) ? logData.id : null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!logId) return;
+    if (!recordId) return;
     setIsSubmitting(true);
 
     try {
-      await logService.updateLog(logId, formData);
+      await logService.updateLog(recordId, formData);
       notify.success("Log updated successfully");
       onUpdateComplete();
     } catch (error) {
@@ -73,9 +79,25 @@ export default function EditLogModal({ isOpen, onClose, logData, onUpdateComplet
       isOpen={isOpen}
       onClose={onClose}
       title="Edit Session Record"
-      description={logId ? `Log entry ${logId}` : undefined}
+      description={
+        displayLogId ? (
+          <span className="flex items-center gap-1.5">
+            <span>Log Record ID :</span>
+            <span className="font-mono font-semibold text-cyan-400 bg-cyan-950/60 border border-cyan-500/30 px-2 py-0.5 rounded text-xs">
+              {displayLogId}
+            </span>
+          </span>
+        ) : (
+          "Update session details"
+        )
+      }
       footer={
-        <button type="submit" form="edit-log-form" disabled={isSubmitting} className={PRIMARY_BTN}>
+        <button
+          type="submit"
+          form="edit-log-form"
+          disabled={isSubmitting}
+          className={PRIMARY_BTN}
+        >
           {isSubmitting ? "Saving…" : "Save Changes"}
         </button>
       }
@@ -92,7 +114,7 @@ export default function EditLogModal({ isOpen, onClose, logData, onUpdateComplet
             autoComplete="off"
             value={formData.player}
             onChange={set("player")}
-            placeholder="e.g., John Doe"
+            placeholder="e.g., Arjun Nair"
             className={INPUT_CLASS}
           />
         </div>
@@ -141,7 +163,10 @@ export default function EditLogModal({ isOpen, onClose, logData, onUpdateComplet
               Cost
             </label>
             <div className={FIELD}>
-              <span aria-hidden="true" className="shrink-0 font-mono text-sm text-sub">
+              <span
+                aria-hidden="true"
+                className="shrink-0 font-mono text-sm text-sub"
+              >
                 ₹
               </span>
               <input

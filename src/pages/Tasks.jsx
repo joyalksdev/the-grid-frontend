@@ -471,8 +471,9 @@ export default function Tasks() {
                       )}
 
                       {isCompleted && completedByHandle && (
-                        <span className="text-emerald-400">
-                          ✓ by {completedByHandle}
+                        <span className="inline-flex items-center gap-1 text-emerald-400">
+                          <Check size={11} weight="bold" aria-hidden="true" />
+                          by {completedByHandle}
                         </span>
                       )}
                     </div>

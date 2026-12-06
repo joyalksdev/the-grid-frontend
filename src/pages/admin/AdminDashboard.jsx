@@ -70,7 +70,16 @@ export default function AnalyticsDashboard() {
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [analyticsData, setAnalyticsData] = useState(null);
+  // Store fetched payload alongside the exact range key it belongs to so switching timeframes never flashes stale numbers
+  const [analyticsState, setAnalyticsState] = useState({ key: null, data: null });
+
+  const currentRangeKey = `${selectedRange}|${
+    selectedRange === "custom" ? `${customStart}:${customEnd}` : ""
+  }|${gta6Target}`;
+
+  const analyticsData =
+    analyticsState.key === currentRangeKey ? analyticsState.data : null;
+  const isRangeLoading = loading || !analyticsData;
 
   const fetchAnalyticsData = useCallback(
     async (silent = false) => {
@@ -79,6 +88,7 @@ export default function AnalyticsDashboard() {
       } else {
         setRefreshing(true);
       }
+      const reqKey = currentRangeKey;
       try {
         const params = { range: selectedRange, gta6Target };
         if (selectedRange === "custom") {
@@ -86,7 +96,7 @@ export default function AnalyticsDashboard() {
           params.endDate = customEnd;
         }
         const data = await logService.getAnalytics(params);
-        setAnalyticsData(data);
+        setAnalyticsState({ key: reqKey, data });
       } catch {
         if (!silent) {
           notify.error("Failed to load analytics");
@@ -96,11 +106,12 @@ export default function AnalyticsDashboard() {
         setRefreshing(false);
       }
     },
-    [selectedRange, customStart, customEnd, gta6Target]
+    [selectedRange, customStart, customEnd, gta6Target, currentRangeKey]
   );
 
   useEffect(() => {
     let active = true;
+    const reqKey = currentRangeKey;
     const params = { range: selectedRange, gta6Target };
     if (selectedRange === "custom") {
       params.startDate = customStart;
@@ -109,7 +120,7 @@ export default function AnalyticsDashboard() {
     logService
       .getAnalytics(params)
       .then((data) => {
-        if (active) setAnalyticsData(data);
+        if (active) setAnalyticsState({ key: reqKey, data });
       })
       .catch(() => {
         if (active) notify.error("Failed to load analytics");
@@ -120,7 +131,7 @@ export default function AnalyticsDashboard() {
     return () => {
       active = false;
     };
-  }, [selectedRange, customStart, customEnd, gta6Target]);
+  }, [selectedRange, customStart, customEnd, gta6Target, currentRangeKey]);
 
   // Real-time WebSocket Listeners (Silent refresh)
   useEffect(() => {
@@ -406,7 +417,7 @@ export default function AnalyticsDashboard() {
         </div>
       </div>
 
-      {loading && !analyticsData ? (
+      {isRangeLoading ? (
         <Loader
           variant="skeleton-dashboard"
           text="Syncing telemetry..."
@@ -414,7 +425,7 @@ export default function AnalyticsDashboard() {
       ) : (
         <AnimatePresence mode="wait">
           <motion.div
-            key={selectedRange}
+            key={currentRangeKey}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}

@@ -1,4 +1,4 @@
-// src/context/PricingContext.jsx
+// src/context/PricingContext.jsx — Dynamic rate matrix, promotional offer evaluator, and live pricing_updated Socket sync
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { pricingService } from '../services/pricingService';
 import { useSocket } from './SocketContext';
@@ -33,6 +33,7 @@ const DEFAULT_MATRIX = {
   }
 };
 
+// Maps legacy GTA6_Launch keys from older DB records onto the current "GTA 6" display key
 function normalizeModeKey(mode) {
   if (!mode) return 'Single';
   if (mode === 'GTA6_Launch' || mode === 'GTA6' || mode === 'GTA 6') return 'GTA 6';

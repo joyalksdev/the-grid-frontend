@@ -1,4 +1,4 @@
-// src/services/api.js
+// src/services/api.js — Shared Axios client using HttpOnly cookie auth (withCredentials) and 401 session redirect
 import axios from 'axios';
 
 const API = axios.create({

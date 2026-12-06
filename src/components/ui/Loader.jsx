@@ -143,7 +143,7 @@ export default function Loader({
               </div>
             </div>
             <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
-              <div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-r from-fuchsia-500/50 to-amber-400/50" />
+              <Bone className="h-full w-1/2 rounded-full" />
             </div>
           </div>
         </div>
@@ -300,6 +300,50 @@ export default function Loader({
               </div>
               <div className="flex h-9 items-center justify-center rounded-lg border border-primary-cyan/25 bg-primary-cyan/10">
                 <Bone className="h-3 w-16 bg-primary-cyan/30" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  // 3B. GAMES CATALOG POSTER GRID SKELETON (Matches 2/3/4/5-column 3:4 Cover Art Layout)
+  if (variant === "skeleton-games") {
+    return (
+      <div
+        role="status"
+        aria-label={text}
+        className={`grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 ${className}`}
+      >
+        {Array.from({ length: lines }).map((_, i) => (
+          <div
+            key={i}
+            className="flex flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b0e17] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]"
+          >
+            {/* 3:4 Poster Artwork Bone */}
+            <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#070910]">
+              <div className="absolute inset-0 animate-pulse bg-white/[0.04]" />
+            </div>
+
+            {/* Metadata Body */}
+            <div className="flex flex-1 flex-col gap-2.5 p-3">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Bone className="h-3.5 w-2/3" />
+                  <SoftBone className="h-3.5 w-8 rounded" />
+                </div>
+                <SoftBone className="h-2.5 w-4/5" />
+              </div>
+
+              <div className="flex gap-1">
+                <SoftBone className="h-4 w-11 rounded" />
+                <SoftBone className="h-4 w-9 rounded" />
+              </div>
+
+              <div className="mt-auto flex gap-1.5 border-t border-white/[0.06] pt-2">
+                <SoftBone className="h-3.5 w-14 rounded" />
+                <SoftBone className="h-3.5 w-14 rounded" />
               </div>
             </div>
           </div>

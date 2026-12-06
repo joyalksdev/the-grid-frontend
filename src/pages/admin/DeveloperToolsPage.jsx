@@ -16,10 +16,12 @@ import {
   LockKey,
   Users,
   X,
+  GitCommit,
 } from "@phosphor-icons/react";
 import { serviceLogService } from "../../services/serviceLogService";
 import { useSocket } from "../../context/SocketContext";
 import { notify } from "../../utils/toastController";
+import { APP_VERSION_LABEL, openWhatsNewModal } from "../../config/releases";
 import Sheet, { FOCUS } from "../../components/ui/Sheet";
 import ConfirmModal from "../../components/ui/ConfirmModal";
 import Loader from "../../components/ui/Loader";
@@ -522,6 +524,21 @@ export default function DeveloperToolsPage() {
               />
               {isConnected ? "Socket Stream Live" : "Reconnecting"}
             </span>
+            <button
+              type="button"
+              onClick={openWhatsNewModal}
+              title="Open release notes"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-primary-cyan/25 bg-primary-cyan/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-primary-cyan transition-colors hover:border-primary-cyan/45 hover:bg-primary-cyan/15"
+            >
+              <GitCommit size={13} weight="bold" aria-hidden="true" />
+              <span>UI {APP_VERSION_LABEL}</span>
+              {telemetry?.runtime?.apiVersion && (
+                <>
+                  <span className="text-primary-cyan/50">·</span>
+                  <span>API v{telemetry.runtime.apiVersion}</span>
+                </>
+              )}
+            </button>
           </div>
           <p className="mt-0.5 text-xs text-sub">
             Real-time application activity audit trail, deletion &amp; mutation snapshots, and runtime error catcher.

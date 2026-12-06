@@ -198,18 +198,29 @@ export default function Sidebar() {
         to={item.path}
         className={`group relative flex items-center gap-2.5 text-[13px] transition-colors duration-150 motion-reduce:transition-none ${FOCUS} ${
           collapsed
-            ? "mx-auto size-9 justify-center rounded-lg px-0"
-            : "h-8.5 w-full rounded-lg px-2.5"
+            ? "mx-auto size-9 justify-center rounded-xl px-0"
+            : "h-9 w-full rounded-xl px-2.5"
         } ${
           active
-            ? "bg-white/[0.07] font-semibold text-main shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]"
-            : "font-medium text-sub hover:bg-white/[0.035] hover:text-main"
+            ? "font-semibold text-main"
+            : "font-medium text-sub hover:bg-white/[0.04] hover:text-main"
         }`}
       >
-        {active && !collapsed && (
-          <span className="absolute inset-y-2 left-0 w-0.5 rounded-r-full bg-primary-cyan" />
+        {active && (
+          <motion.span
+            layoutId="sidebar-active-pill"
+            transition={
+              reduceMotion
+                ? { duration: 0 }
+                : { type: "spring", stiffness: 420, damping: 34 }
+            }
+            className="absolute inset-0 rounded-xl bg-white/[0.08] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]"
+          />
         )}
-        <div className="relative flex shrink-0 items-center justify-center">
+        {active && !collapsed && (
+          <span className="relative z-10 -ml-2.5 mr-0.5 h-4 w-0.5 rounded-r-full bg-primary-cyan" />
+        )}
+        <div className="relative z-10 flex shrink-0 items-center justify-center">
           <Icon
             size={16}
             weight={active ? "bold" : "regular"}
@@ -219,16 +230,16 @@ export default function Sidebar() {
             }`}
           />
           {collapsed && item.badge > 0 && (
-            <span className="absolute -right-1.5 -top-1.5 flex size-3.5 items-center justify-center rounded-full bg-primary-cyan font-mono text-[8px] font-bold text-app-bg">
+            <span className="absolute -right-1.5 -top-1.5 flex size-3.5 items-center justify-center rounded-full bg-primary-cyan font-mono text-[8px] font-bold text-[#05070E]">
               {item.badge > 9 ? "9+" : item.badge}
             </span>
           )}
         </div>
-        <FadeLabel show={!collapsed} className="flex-1 truncate">
+        <FadeLabel show={!collapsed} className="relative z-10 flex-1 truncate">
           {item.label}
         </FadeLabel>
         {!collapsed && item.badge > 0 && (
-          <span className="ml-auto rounded-full bg-primary-cyan/15 px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none text-primary-cyan">
+          <span className="relative z-10 ml-auto rounded-full bg-primary-cyan/15 px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none text-primary-cyan">
             {item.badge > 99 ? "99+" : item.badge}
           </span>
         )}

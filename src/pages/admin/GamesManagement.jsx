@@ -344,7 +344,7 @@ export default function GamesManagement() {
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1">
             <MagnifyingGlass
-              size={16}
+              size={15}
               className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sub"
             />
             <input
@@ -352,14 +352,14 @@ export default function GamesManagement() {
               placeholder="Search games or genres..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className={`h-10 w-full rounded-xl border border-border-divider bg-card-panel pl-10 pr-9 text-base text-main placeholder:text-sub/60 transition-colors focus:border-primary-cyan focus:outline-none sm:text-xs ${FOCUS}`}
+              className={`h-10 w-full rounded-xl border border-white/[0.08] bg-[#0b0e17] pl-10 pr-9 text-base text-main placeholder:text-sub/55 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)] transition-colors hover:border-white/[0.15] focus:border-primary-cyan/60 focus:outline-none sm:text-xs ${FOCUS}`}
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
                 aria-label="Clear search"
-                className={`absolute right-2.5 top-1/2 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-md text-sub transition-colors hover:text-main ${FOCUS}`}
+                className={`absolute right-2.5 top-1/2 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-sub transition-colors hover:bg-white/[0.06] hover:text-main ${FOCUS}`}
               >
                 <X size={14} aria-hidden="true" />
               </button>
@@ -373,10 +373,10 @@ export default function GamesManagement() {
               trigger={
                 <button
                   type="button"
-                  className={`flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-colors sm:w-auto ${FOCUS} ${
+                  className={`flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-colors active:scale-[0.98] sm:w-auto ${FOCUS} ${
                     selectedScreen === "all"
-                      ? "border-border-divider bg-card-panel text-sub hover:text-main"
-                      : "border-primary-cyan/30 bg-primary-cyan/10 text-primary-cyan"
+                      ? "border-white/[0.08] bg-[#0b0e17] text-sub hover:border-white/[0.16] hover:text-main"
+                      : "border-primary-cyan/35 bg-primary-cyan/10 text-primary-cyan"
                   }`}
                 >
                   <span className="flex min-w-0 items-center gap-1.5">
@@ -395,10 +395,10 @@ export default function GamesManagement() {
               trigger={
                 <button
                   type="button"
-                  className={`flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-colors sm:w-auto ${FOCUS} ${
+                  className={`flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-colors active:scale-[0.98] sm:w-auto ${FOCUS} ${
                     selectedGenre === "all"
-                      ? "border-border-divider bg-card-panel text-sub hover:text-main"
-                      : "border-primary-cyan/30 bg-primary-cyan/10 text-primary-cyan"
+                      ? "border-white/[0.08] bg-[#0b0e17] text-sub hover:border-white/[0.16] hover:text-main"
+                      : "border-primary-cyan/35 bg-primary-cyan/10 text-primary-cyan"
                   }`}
                 >
                   <span className="flex min-w-0 items-center gap-1.5">
@@ -419,18 +419,18 @@ export default function GamesManagement() {
       {/* Content */}
       {loading ? (
         <Loader
-          variant="skeleton-card"
-          lines={6}
+          variant="skeleton-games"
+          lines={10}
           text="Loading game catalog..."
         />
       ) : viewMode === "store" ? (
         filteredGames.length === 0 ? (
-          <div className="flex flex-col items-center justify-center p-12 text-center rounded-2xl border border-dashed border-border-divider bg-card-panel/30">
-            <GameController size={32} className="text-sub mb-2" />
-            <h3 className="text-sm font-bold text-main">
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/[0.1] bg-[#0b0e17]/50 p-12 text-center">
+            <GameController size={32} weight="duotone" className="mb-2 text-sub" />
+            <h3 className="font-heading text-sm font-bold text-main">
               {games.length === 0 ? "No games yet" : "No games found"}
             </h3>
-            <p className="text-xs text-sub mt-0.5">
+            <p className="mt-0.5 text-xs text-sub">
               {games.length === 0
                 ? "Add your first game with a thumbnail and cover image."
                 : "Try adjusting your search or filter."}
@@ -439,70 +439,66 @@ export default function GamesManagement() {
               <button
                 type="button"
                 onClick={openCreate}
-                className="mt-4 flex items-center gap-1.5 rounded-xl bg-primary-cyan px-3.5 py-2 text-xs font-bold text-app-bg cursor-pointer"
+                className="mt-4 flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-4 py-2 font-mono text-xs font-bold text-[#05070E] transition-colors hover:bg-white/90"
               >
                 <Plus size={14} weight="bold" /> Add Game
               </button>
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {filteredGames.map((game) => {
               const coverSrc = game.cover?.url || game.coverUrl || game.thumbnail?.url;
               const inactive = game.isActive === false;
 
               return (
-                <div
+                <article
                   key={game._id}
-                  className={`group relative bg-card-panel border rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all flex flex-col ${
+                  className={`group relative flex flex-col overflow-hidden rounded-2xl border bg-[#0b0e17] shadow-[0_12px_30px_rgba(0,0,0,0.45),inset_0_1px_0_0_rgba(255,255,255,0.06)] transition-colors duration-200 ${
                     game.isFeatured
-                      ? "border-amber-400/50 hover:border-amber-400"
-                      : "border-border-divider hover:border-primary-cyan/50"
+                      ? "border-amber-400/35 hover:border-amber-400/65"
+                      : "border-white/[0.08] hover:border-white/[0.2]"
                   }`}
                 >
-                  {/* Cover */}
-                  <div className="relative aspect-[3/4] w-full bg-app-bg overflow-hidden">
+                  {/* Clean Full-Bleed 3:4 Cover Art (no noisy stickers over artwork) */}
+                  <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#070910]">
                     {coverSrc ? (
                       <img
                         src={coverSrc}
                         alt={game.title}
                         loading="lazy"
-                        className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 ${
-                          inactive ? "grayscale opacity-50" : ""
+                        className={`h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] ${
+                          inactive ? "opacity-45 grayscale" : ""
                         }`}
                       />
                     ) : (
-                      <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-app-bg to-card-panel p-4 text-center">
-                        <GameController size={32} className="text-sub/50 mb-2" />
-                        <span className="text-xs font-bold text-sub">{game.title}</span>
-                        <span className="mt-1 text-[10px] text-rose-400">Missing artwork</span>
+                      <div className="flex h-full w-full flex-col items-center justify-center bg-[#070910] p-4 text-center">
+                        <GameController size={30} weight="duotone" className="mb-2 text-sub/50" />
+                        <span className="text-xs font-semibold text-sub">{game.title}</span>
+                        <span className="mt-1 font-mono text-[10px] text-occupied">Missing artwork</span>
                       </div>
                     )}
 
-                    {/* Badges */}
-                    <div className="absolute top-2.5 left-2.5 flex flex-col items-start gap-1">
-                      <span className="rounded-lg bg-black/70 backdrop-blur-md px-2 py-0.5 font-mono text-[9px] font-bold text-white border border-white/20">
-                        {game.platform || "PS5"}
-                      </span>
-                      {game.isFeatured && (
-                        <span className="flex items-center gap-0.5 rounded-lg bg-amber-400 px-1.5 py-0.5 font-mono text-[9px] font-bold text-black">
-                          <Star size={9} weight="fill" /> FEATURED
-                        </span>
-                      )}
-                      {inactive && (
-                        <span className="rounded-lg bg-rose-500 px-1.5 py-0.5 font-mono text-[9px] font-bold text-white">
-                          HIDDEN
-                        </span>
-                      )}
-                    </div>
+                    {/* Subtle legibility fade into card footer */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#0b0e17] via-[#0b0e17]/40 to-transparent"
+                    />
 
-                    {/* Action buttons (always visible on mobile, reveal on hover on desktop) */}
-                    <div className="absolute top-2.5 right-2.5 flex flex-col gap-1 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
+                    {/* Hidden status badge only when unpublished */}
+                    {inactive && (
+                      <span className="absolute left-2.5 top-2.5 rounded-md border border-occupied/40 bg-[#05070E]/85 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-occupied backdrop-blur-md">
+                        Hidden
+                      </span>
+                    )}
+
+                    {/* Action buttons (compact frosted dock; reveal on hover on desktop) */}
+                    <div className="absolute right-2 top-2 flex flex-col gap-1 transition-opacity duration-150 sm:opacity-0 sm:group-hover:opacity-100">
                       <button
                         type="button"
                         title="Edit"
                         onClick={() => openEdit(game)}
-                        className={`${ICON_BTN} hover:bg-primary-cyan hover:text-app-bg`}
+                        className={`${ICON_BTN} hover:bg-primary-cyan hover:text-[#05070E]`}
                       >
                         <PencilSimple size={13} />
                       </button>
@@ -510,7 +506,7 @@ export default function GamesManagement() {
                         type="button"
                         title={inactive ? "Show on website" : "Hide from website"}
                         onClick={() => handleToggleActive(game)}
-                        className={`${ICON_BTN} hover:bg-amber-400 hover:text-black`}
+                        className={`${ICON_BTN} hover:bg-amber-400 hover:text-[#05070E]`}
                       >
                         {inactive ? <Eye size={13} /> : <EyeSlash size={13} />}
                       </button>
@@ -518,24 +514,42 @@ export default function GamesManagement() {
                         type="button"
                         title="Delete"
                         onClick={() => setGameToDelete(game._id)}
-                        className={`${ICON_BTN} hover:bg-rose-500`}
+                        className={`${ICON_BTN} hover:bg-occupied hover:text-white`}
                       >
                         <Trash size={13} />
                       </button>
                     </div>
                   </div>
 
-                  {/* Info */}
-                  <div className="p-3 space-y-2 flex-1 flex flex-col">
+                  {/* Clean Metadata Footer */}
+                  <div className="flex flex-1 flex-col gap-2.5 p-3">
                     <div>
-                      <h3 className="text-xs font-bold text-main truncate">{game.title}</h3>
-                      <p className="mt-0.5 text-[10px] text-sub flex items-center gap-1 truncate">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <h3 className="flex min-w-0 items-center gap-1 font-heading text-[13px] font-bold tracking-tight text-main">
+                          {game.isFeatured && (
+                            <Star
+                              size={12}
+                              weight="fill"
+                              aria-label="Featured"
+                              className="shrink-0 text-amber-400"
+                            />
+                          )}
+                          <span className="truncate">{game.title}</span>
+                        </h3>
+                        <span className="shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-sub">
+                          {game.platform || "PS5"}
+                        </span>
+                      </div>
+
+                      <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-sub">
                         <span className="truncate">
                           {parseGenres(game.genre).slice(0, 2).join(" · ") || "General"}
                         </span>
-                        <span className="text-sub/40 shrink-0">•</span>
-                        <Users size={10} className="shrink-0" />
-                        <span className="shrink-0">
+                        <span aria-hidden="true" className="shrink-0 text-white/20">
+                          /
+                        </span>
+                        <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] tabular-nums">
+                          <Users size={10} aria-hidden="true" />
                           {game.minPlayers === game.maxPlayers
                             ? `${game.maxPlayers || 1}P`
                             : `${game.minPlayers}-${game.maxPlayers}P`}
@@ -548,10 +562,10 @@ export default function GamesManagement() {
                         {game.supportedModes.map((m) => (
                           <span
                             key={m}
-                            className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${
+                            className={`rounded-md px-1.5 py-0.5 font-mono text-[9px] font-semibold ${
                               m === game.recommendedMode
-                                ? "border-primary-cyan/40 bg-primary-cyan/10 text-primary-cyan"
-                                : "border-border-divider bg-app-bg text-sub"
+                                ? "bg-primary-cyan/12 text-primary-cyan"
+                                : "bg-white/[0.04] text-sub"
                             }`}
                           >
                             {getModeLabel(m)}
@@ -560,22 +574,28 @@ export default function GamesManagement() {
                       </div>
                     )}
 
-                    <div className="mt-auto flex flex-wrap gap-1 pt-2 border-t border-border-divider/50">
+                    <div className="mt-auto flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-white/[0.06] pt-2">
                       {game.availableScreens?.length > 0 ? (
                         game.availableScreens.map((s) => (
                           <span
                             key={idOf(s)}
-                            className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-app-bg border border-border-divider text-main"
+                            className="inline-flex items-center gap-1 font-mono text-[10px] font-medium text-main/85"
                           >
+                            <span
+                              aria-hidden="true"
+                              className="size-1 rounded-full bg-available"
+                            />
                             {s.name || "Station"}
                           </span>
                         ))
                       ) : (
-                        <span className="text-[9px] text-sub italic">No stations</span>
+                        <span className="font-mono text-[10px] text-sub/60">
+                          Unassigned
+                        </span>
                       )}
                     </div>
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>

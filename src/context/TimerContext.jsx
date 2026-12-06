@@ -1,5 +1,5 @@
 // @refresh reload
-// src/context/TimerContext.jsx
+// src/context/TimerContext.jsx — Live gaming station state, Socket sync, 15s self-heal poll, and 5m/0m alerts
 import {
   createContext,
   useContext,

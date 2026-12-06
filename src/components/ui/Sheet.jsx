@@ -12,13 +12,13 @@ import { X } from "@phosphor-icons/react";
 /* ---------- Shared styles ---------- */
 
 export const FOCUS =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan/70";
 
 // 16px on mobile so iOS Safari doesn't zoom the page on focus
 export const INPUT_CLASS =
-  "h-10 w-full rounded-lg border border-border-divider bg-app-bg px-3 text-base text-main placeholder:text-sub/60 transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:border-primary-cyan focus-visible:ring-1 focus-visible:ring-primary-cyan/40 sm:text-xs";
+  "h-10 w-full rounded-xl border border-white/[0.09] bg-[#070910] px-3.5 text-base text-main placeholder:text-sub/55 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.03)] transition-colors duration-150 motion-reduce:transition-none hover:border-white/[0.16] focus-visible:outline-none focus-visible:border-primary-cyan/60 focus-visible:ring-2 focus-visible:ring-primary-cyan/20 sm:text-xs";
 
-export const PRIMARY_BTN = `flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary-cyan text-xs font-bold text-app-bg cursor-pointer touch-manipulation transition-all duration-150 motion-reduce:transition-none hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS} focus-visible:ring-offset-2 focus-visible:ring-offset-card-panel`;
+export const PRIMARY_BTN = `flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary-cyan text-xs font-bold text-[#05070E] shadow-[0_1px_0_0_rgba(255,255,255,0.25)_inset] cursor-pointer touch-manipulation transition-[filter,transform,opacity] duration-150 motion-reduce:transition-none hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS} focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0e17]`;
 
 /* Radio rendered as a tappable card. Native input = free arrow-key support. */
 export function OptionCard({ name, value, checked, onChange, variant = "default", children }) {
@@ -134,7 +134,7 @@ export default function Sheet({
   const sheetTransition = reduceMotion
     ? { duration: 0 }
     : isDesktop
-    ? { duration: 0.15, ease: "easeOut" }
+    ? { type: "spring", damping: 32, stiffness: 390 }
     : { type: "spring", damping: 34, stiffness: 380 };
 
   return createPortal(
@@ -142,7 +142,7 @@ export default function Sheet({
       {isOpen && (
         <div
           data-lenis-prevent
-          className="fixed inset-0 z-50 flex items-end justify-center font-body sm:items-center sm:p-4"
+          className="fixed inset-0 z-[1000] flex items-end justify-center font-body sm:items-center sm:p-4"
         >
           <motion.div
             aria-hidden="true"
@@ -151,7 +151,7 @@ export default function Sheet({
             exit={{ opacity: 0 }}
             transition={{ duration: reduceMotion ? 0 : 0.18 }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/70 backdrop-blur-xs"
+            className="absolute inset-0 bg-black/75 backdrop-blur-sm"
           />
 
           <motion.div
@@ -169,34 +169,34 @@ export default function Sheet({
               if (info.offset.y > 120 || info.velocity.y > 600) onClose();
             }}
             initial={
-              isDesktop ? { opacity: 0, scale: 0.98, y: 8 } : { y: "100%" }
+              isDesktop ? { opacity: 0, scale: 0.97, y: 10 } : { y: "100%" }
             }
             animate={isDesktop ? { opacity: 1, scale: 1, y: 0 } : { y: 0 }}
             exit={
-              isDesktop ? { opacity: 0, scale: 0.98, y: 8 } : { y: "100%" }
+              isDesktop ? { opacity: 0, scale: 0.97, y: 8 } : { y: "100%" }
             }
             transition={sheetTransition}
-            className="relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-b-0 border-border-divider bg-card-panel shadow-2xl shadow-black/70 focus-visible:outline-none sm:max-w-md sm:rounded-xl sm:border-b"
+            className="relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-b-0 border-white/[0.1] bg-[#0b0e17] shadow-[0_28px_80px_rgba(0,0,0,0.85),inset_0_1px_0_0_rgba(255,255,255,0.08)] focus-visible:outline-none sm:max-w-md sm:rounded-2xl sm:border"
           >
             {/* Drag zone: handle + header (mobile only) */}
             <div
               onPointerDown={(e) => {
                 if (!isDesktop) dragControls.start(e);
               }}
-              className="shrink-0 touch-none sm:touch-auto"
+              className="shrink-0 touch-none bg-[#070910]/85 sm:touch-auto"
             >
               <div
                 aria-hidden="true"
-                className="flex justify-center pt-2.5 sm:hidden"
+                className="flex justify-center pt-3 sm:hidden"
               >
-                <span className="h-1 w-9 rounded-full bg-border-divider" />
+                <span className="h-1 w-10 rounded-full bg-white/15" />
               </div>
 
-              <div className="flex items-start justify-between gap-3 border-b border-border-divider/80 px-5 py-3.5">
+              <div className="flex items-start justify-between gap-3 border-b border-white/[0.07] px-5 py-4">
                 <div className="min-w-0">
                   <h2
                     id={titleId}
-                    className="font-heading text-base font-bold tracking-wide text-main"
+                    className="font-heading text-base font-bold tracking-tight text-main"
                   >
                     {title}
                   </h2>
@@ -211,9 +211,9 @@ export default function Sheet({
                   type="button"
                   onClick={onClose}
                   aria-label="Close"
-                  className={`-mr-1 grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-sub transition-colors duration-150 hover:bg-app-bg hover:text-main motion-reduce:transition-none touch-manipulation ${FOCUS}`}
+                  className={`-mr-1 grid size-8 shrink-0 cursor-pointer place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-sub transition-colors duration-150 hover:bg-white/[0.08] hover:text-main active:scale-95 motion-reduce:transition-none touch-manipulation ${FOCUS}`}
                 >
-                  <X size={16} aria-hidden="true" />
+                  <X size={15} weight="bold" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -223,7 +223,7 @@ export default function Sheet({
             </div>
 
             {footer && (
-              <div className="shrink-0 border-t border-border-divider/80 bg-card-panel px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5 sm:pb-4">
+              <div className="shrink-0 border-t border-white/[0.07] bg-[#070910]/90 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5 sm:pb-4">
                 {footer}
               </div>
             )}

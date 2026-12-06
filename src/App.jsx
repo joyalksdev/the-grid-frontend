@@ -1,4 +1,4 @@
-// src/App.jsx
+// src/App.jsx — Root router, role-based Admin/Operator route trees, and global provider hierarchy
 import { lazy, Suspense } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
@@ -10,6 +10,7 @@ import { NotificationProvider } from "./context/NotificationContext";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import NotificationDrawer from "./components/notifications/NotificationDrawer";
 import ImportantNotificationModal from "./components/notifications/ImportantNotificationModal";
+import WhatsNewModal from "./components/common/WhatsNewModal";
 import {
   ErrorBoundary,
   GlobalErrorCatcher,
@@ -71,6 +72,8 @@ function AuthenticatedAuthRoute() {
   );
 }
 
+// Splits the entire workspace shell by role: Admins/Owners get AdminLayout + telemetry/management routes,
+// while Operators get the streamlined RootLayout floor console.
 function MainAppRoutes() {
   const { user } = useAuth();
   const isAdminOrOwner = ["admin", "owner"].includes(user?.role);
@@ -135,7 +138,7 @@ function MainAppRoutes() {
             element={
               <Suspense
                 fallback={
-                  <Loader variant="skeleton-card" lines={6} text="Loading catalog..." />
+                  <Loader variant="skeleton-games" lines={10} text="Loading catalog..." />
                 }
               >
                 <GamesManagement />
@@ -384,6 +387,7 @@ export default function App() {
             }
           />
 
+          {/* Protected providers only mount after auth succeeds; keep order: Socket -> Notification -> Timer -> Pricing */}
           <Route element={<ProtectedRoute />}>
             <Route
               path="/*"
@@ -398,6 +402,7 @@ export default function App() {
                         </ErrorBoundary>
                         <NotificationDrawer />
                         <ImportantNotificationModal />
+                        <WhatsNewModal />
                       </PricingProvider>
                     </TimerProvider>
                   </NotificationProvider>

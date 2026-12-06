@@ -207,7 +207,8 @@ export default function TaskCard({
 
           {isCompleted && (completedByHandle || completedTime) && (
             <span className="inline-flex items-center gap-1 text-emerald-400">
-              ✓ {completedByHandle || "Done"}
+              <Check size={11} weight="bold" aria-hidden="true" />
+              {completedByHandle || "Done"}
               {completedTime ? ` · ${completedTime}` : ""}
             </span>
           )}

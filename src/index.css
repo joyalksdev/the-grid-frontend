@@ -1,38 +1,41 @@
 @import 'tailwindcss';
 
 @theme {
-  /* Foundations & Backgrounds (Deep Space & Crisp Obsidian) */
+  /* Foundations & Surfaces (Deep Obsidian & Machined Slate) */
   --color-app-bg: #05070E;
-  --color-card-panel: #0E131F;
+  --color-surface-recessed: #070910;
+  --color-card-panel: #0B0E17;
+  --color-surface-elevated: #111624;
   --color-border-divider: #1C2436;
 
-  /* Accents & Brand */
+  /* Brand Signal Accent */
   --color-primary-cyan: #00F6FF;
 
-  /* System Status States */
+  /* Semantic Status States */
   --color-available: #00FF87;
   --color-occupied: #FF0055;
   --color-warning: #FFB800;
 
-  /* Tournament Mode Additions */
+  /* Tournament / Special Mode */
   --color-tournament-primary: #8B5CF6;
   --color-tournament-match: #FF5500;
 
-  /* Text & Typography */
-  --color-main: #FFFFFF;
+  /* Text Hierarchy (Single Cool-Gray Family) */
+  --color-main: #F8FAFC;
   --color-sub: #8E9BAE;
   --color-muted: #4B5565;
 
-  /* Fonts Configuration */
+  /* Typography — Orbitron (logo only) + Space Grotesk (headings) + Plus Jakarta Sans (body) + JetBrains Mono (data) */
   --font-logo: "Orbitron", sans-serif;
-  --font-heading: "Rajdhani", sans-serif;
-  --font-body: "Inter", sans-serif;
-  --font-mono: "JetBrains Mono", monospace;
+  --font-heading: "Space Grotesk", sans-serif;
+  --font-body: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
 @layer base {
   html {
     color-scheme: dark;
+    scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -50,7 +53,11 @@
     padding-right: env(safe-area-inset-right, 0px);
   }
 
-  /* Custom dark scrollbar */
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  /* Refined dark scrollbar */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -59,15 +66,15 @@
     background: var(--color-app-bg);
   }
   ::-webkit-scrollbar-thumb {
-    background: var(--color-border-divider);
+    background: rgba(142, 155, 174, 0.22);
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: var(--color-muted);
+    background: rgba(142, 155, 174, 0.4);
   }
 }
 
-/* Utility classes for clean scrollbars & tabular figures */
+/* Utility classes for clean scrollbars & tabular telemetry */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

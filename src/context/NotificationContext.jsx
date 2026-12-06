@@ -1,4 +1,4 @@
-// src/context/NotificationContext.jsx
+// src/context/NotificationContext.jsx — In-app notification drawer, critical modal queue, PWA install prompt & Web Push sync
 import {
   createContext,
   useContext,
@@ -107,7 +107,7 @@ export const NotificationProvider = ({ children }) => {
     if (result === "granted") {
       await syncBackgroundPushSubscription();
       notify.success("Background push alerts enabled");
-      sendBrowserNotification("The Grid — Background Alerts Active", {
+      sendBrowserNotification("The Grid · Background Alerts Active", {
         body: "You will now receive booking and session alerts even when the app is closed.",
         tag: "grid-permission-granted",
       });

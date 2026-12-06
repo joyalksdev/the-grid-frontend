@@ -12,11 +12,11 @@ import { playTimerAlertSound } from "../../utils/audioAlert";
 const WARNING_MS = 10 * 60 * 1000;
 
 const FOCUS =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-card-panel";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0e17]";
 
-const BTN_BASE = `flex h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-semibold cursor-pointer touch-manipulation transition-all duration-150 motion-reduce:transition-none sm:h-10 ${FOCUS}`;
-const BTN_PRIMARY = `${BTN_BASE} bg-primary-cyan text-app-bg font-bold hover:brightness-110 active:scale-[0.99]`;
-const BTN_OUTLINE = `${BTN_BASE} border border-border-divider bg-app-bg text-main hover:border-sub/60`;
+const BTN_BASE = `flex h-9 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold cursor-pointer touch-manipulation transition-[background-color,border-color,color,filter,transform] duration-150 motion-reduce:transition-none active:scale-[0.98] sm:h-10 ${FOCUS}`;
+const BTN_PRIMARY = `${BTN_BASE} bg-primary-cyan text-[#05070E] font-bold shadow-[inset_0_1px_0_0_rgba(255,255,255,0.28)] hover:brightness-110`;
+const BTN_OUTLINE = `${BTN_BASE} border border-white/[0.09] bg-[#070910] text-main hover:border-white/[0.2] hover:bg-white/[0.04]`;
 
 function formatRemaining(ms) {
   const total = Math.max(0, Math.floor(ms / 1000));
@@ -70,7 +70,7 @@ export default function ScreenCard({
   const screenIdentifier = screen.screenId || screen.id || screen._id;
 
   const reduceMotion = useReducedMotion();
-  const [, setTick] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const sawRunning = useRef(false);
   const alertedFor = useRef(null);
 
@@ -87,9 +87,10 @@ export default function ScreenCard({
     const end = new Date(endTime).getTime();
 
     const tick = () => {
-      setTick((t) => t + 1);
+      const current = Date.now();
+      setNowMs(current);
 
-      if (end > Date.now()) {
+      if (end > current) {
         sawRunning.current = true;
         return false;
       }
@@ -110,7 +111,7 @@ export default function ScreenCard({
 
   const isGta6 = isOccupied && isGta6Mode(activeSession?.mode);
   const endMs = endTime ? new Date(endTime).getTime() : 0;
-  const msLeft = isOccupied ? Math.max(0, endMs - Date.now()) : 0;
+  const msLeft = isOccupied ? Math.max(0, endMs - nowMs) : 0;
   const timeUp = isOccupied && msLeft === 0;
   const isWarning = isOccupied && !timeUp && msLeft <= WARNING_MS;
   const state = !isOccupied
@@ -142,25 +143,25 @@ export default function ScreenCard({
   const barColor = isWarning
     ? "bg-warning"
     : isGta6
-    ? "bg-gradient-to-r from-fuchsia-500 to-amber-400"
+    ? "bg-fuchsia-400"
     : "bg-primary-cyan";
 
   return (
     <article
-      className={`relative flex min-h-64 flex-col rounded-xl border p-4 transition-colors duration-150 motion-reduce:transition-none sm:p-5 ${
+      className={`relative flex min-h-64 flex-col rounded-2xl border bg-[#0b0e17] p-4 shadow-[0_12px_32px_rgba(0,0,0,0.45),inset_0_1px_0_0_rgba(255,255,255,0.06)] transition-colors duration-150 motion-reduce:transition-none sm:p-5 ${
         timeUp
-          ? "border-occupied/60 bg-card-panel"
+          ? "border-occupied/60"
           : isGta6
-          ? "border-fuchsia-500/45 bg-gradient-to-b from-fuchsia-950/25 via-card-panel to-card-panel"
+          ? "border-fuchsia-400/40"
           : isOccupied
-          ? "border-primary-cyan/25 bg-card-panel"
-          : "border-border-divider bg-card-panel hover:border-sub/40"
+          ? "border-primary-cyan/25"
+          : "border-white/[0.08] hover:border-white/[0.16]"
       }`}
     >
       {timeUp && !reduceMotion && (
         <motion.span
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-px rounded-xl border-2 border-occupied"
+          className="pointer-events-none absolute -inset-px rounded-2xl border-2 border-occupied"
           initial={{ opacity: 0 }}
           animate={{ opacity: [0, 1, 0] }}
           transition={{ duration: 1.2, repeat: 3, ease: "easeInOut" }}
@@ -244,7 +245,7 @@ export default function ScreenCard({
             )}
           </div>
 
-          <div className="space-y-2 border-t border-border-divider/80 pt-2.5">
+          <div className="space-y-2.5 border-t border-white/[0.07] pt-3">
             <dl className="grid grid-cols-2 gap-3 text-xs">
               <div className="min-w-0">
                 <dt className="text-[11px] text-sub">Player</dt>
@@ -272,7 +273,7 @@ export default function ScreenCard({
               </div>
             </dl>
 
-            <dl className="grid grid-cols-2 gap-3 rounded-lg border border-border-divider/70 bg-app-bg px-2.5 py-1.5">
+            <dl className="grid grid-cols-2 gap-3 rounded-xl border border-white/[0.07] bg-[#070910] px-3 py-2">
               <div className="min-w-0">
                 <dt className="font-mono text-[9px] uppercase tracking-wider text-sub">
                   Start
@@ -293,10 +294,10 @@ export default function ScreenCard({
           </div>
         </div>
       ) : (
-        <div className="mt-3.5 flex flex-1 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border-divider/80 bg-app-bg/40 px-4 py-5 text-center">
-          <GameController size={22} aria-hidden="true" className="mb-0.5 text-sub" />
+        <div className="mt-3.5 flex flex-1 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-white/[0.08] bg-[#070910]/70 px-4 py-5 text-center">
+          <GameController size={22} weight="duotone" aria-hidden="true" className="mb-0.5 text-sub" />
           <p className="text-xs font-semibold text-main">Ready for Session</p>
-          <p className="text-[11px] text-sub">Assign player & duration to begin</p>
+          <p className="text-[11px] text-sub">Assign player and duration to begin</p>
         </div>
       )}
 

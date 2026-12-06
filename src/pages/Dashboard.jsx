@@ -1,18 +1,17 @@
 // src/pages/Dashboard.jsx
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import ScreenCard from "../components/ui/ScreenCard";
 import StartSessionModal from "../components/ui/StartSessionModal";
 import CheckoutModal from "../components/ui/CheckoutModal";
 import ExtendModal from "../components/ui/ExtendModal";
+import StaffFloorWidgets from "../components/dashboard/StaffFloorWidgets";
 import Loader from "../components/ui/Loader";
 import { useTimers } from "../context/TimerContext";
 import { useSocket } from "../context/SocketContext";
-import {
-  Lightning,
-  CheckCircle,
-  ArrowClockwise,
-} from "@phosphor-icons/react";
+import { useAuth } from "../context/AuthContext";
+import { ArrowClockwise, SlidersHorizontal } from "@phosphor-icons/react";
 
 const FILTERS = [
   { value: "all", label: "All Stations" },
@@ -20,24 +19,38 @@ const FILTERS = [
   { value: "available", label: "Available" },
 ];
 
-function Stat({ icon: Icon, tone, label, value }) {
-  return (
-    <div className="flex min-w-0 items-center gap-2.5 rounded-xl border border-border-divider bg-card-panel px-3.5 py-2.5 md:min-w-36">
-      <span
-        className={`grid size-8 shrink-0 place-items-center rounded-lg ${tone}`}
-      >
-        <Icon size={16} weight="fill" aria-hidden="true" />
-      </span>
-      <div className="min-w-0">
-        <p className="font-mono text-[10px] uppercase tracking-wider text-sub">
-          {label}
-        </p>
-        <p className="font-mono text-sm font-bold tabular-nums text-main">
-          {value}
-        </p>
-      </div>
-    </div>
-  );
+const DEFAULT_STAFF_PREFS = {
+  showTasks: true,
+  showBookings: true,
+  showQuickActions: false,
+};
+
+const WIDGET_OPTIONS = [
+  {
+    key: "showTasks",
+    label: "Floor Tasks",
+    hint: "Pending checklists with 1-click Done",
+  },
+  {
+    key: "showBookings",
+    label: "Today's Bookings",
+    hint: "Upcoming reserved slots for today",
+  },
+  {
+    key: "showQuickActions",
+    label: "Quick Shortcuts",
+    hint: "1-tap links for Booking, Rates, Logs",
+  },
+];
+
+function loadDashboardPrefs(storageKey) {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return DEFAULT_STAFF_PREFS;
+    return { ...DEFAULT_STAFF_PREFS, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_STAFF_PREFS;
+  }
 }
 
 export default function Dashboard() {
@@ -51,6 +64,56 @@ export default function Dashboard() {
     refreshing,
   } = useTimers();
   const { isConnected } = useSocket();
+  const { user } = useAuth();
+  const reduceMotion = useReducedMotion();
+
+  const isStaffWorkspace = !["admin", "owner"].includes(user?.role);
+  const prefsStorageKey = `grid_staff_dashboard_prefs_${user?._id || "default"}`;
+
+  const [widgetPrefs, setWidgetPrefs] = useState(() =>
+    loadDashboardPrefs(prefsStorageKey)
+  );
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const customizeRef = useRef(null);
+
+  useEffect(() => {
+    if (!customizeOpen) return;
+    const onPointerDown = (e) => {
+      if (customizeRef.current && !customizeRef.current.contains(e.target)) {
+        setCustomizeOpen(false);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setCustomizeOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [customizeOpen]);
+
+  const toggleWidget = (key) => {
+    setWidgetPrefs((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        localStorage.setItem(prefsStorageKey, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const resetWidgetPrefs = () => {
+    setWidgetPrefs(DEFAULT_STAFF_PREFS);
+    try {
+      localStorage.setItem(prefsStorageKey, JSON.stringify(DEFAULT_STAFF_PREFS));
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const [selectedScreenId, setSelectedScreenId] = useState(null);
   const [activeModal, setActiveModal] = useState(null);
@@ -119,47 +182,53 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-5 font-body text-main">
-      {/* Header & Metrics */}
-      <div className="flex flex-col justify-between gap-4 border-b border-border-divider pb-5 md:flex-row md:items-center">
+      {/* Header & Unified Telemetry Strip */}
+      <div className="flex flex-col justify-between gap-3.5 border-b border-white/[0.07] pb-4 md:flex-row md:items-end">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="font-heading text-2xl font-bold tracking-tight text-main">
+            <h1 className="font-heading text-xl font-bold tracking-tight text-main sm:text-2xl">
               Stations
             </h1>
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold ${
                 isConnected
-                  ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
-                  : "border-amber-400/30 bg-amber-400/10 text-amber-300"
+                  ? "border-available/25 bg-available/10 text-available"
+                  : "border-warning/30 bg-warning/10 text-warning"
               }`}
             >
               <span
                 className={`size-1.5 rounded-full ${
-                  isConnected ? "bg-emerald-400 animate-pulse" : "bg-amber-400"
+                  isConnected ? "bg-available" : "bg-warning animate-pulse"
                 }`}
               />
-              {isConnected ? "Live Sync" : "Syncing"}
+              {isConnected ? "Live Sync" : "Reconnecting"}
             </span>
           </div>
-          <p className="mt-0.5 text-xs text-sub">
-            Live floor timers, session extensions, and checkout controls.
+          <p className="mt-1 text-xs text-sub">
+            Floor timers, session extensions, and checkout controls.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="grid flex-1 grid-cols-2 gap-2.5 sm:flex-initial md:flex">
-            <Stat
-              icon={Lightning}
-              tone="bg-primary-cyan/10 text-primary-cyan"
-              label="In Session"
-              value={loading ? "…" : `${activeCount} / ${screens.length}`}
-            />
-            <Stat
-              icon={CheckCircle}
-              tone="bg-available/10 text-available"
-              label="Available"
-              value={loading ? "…" : `${availableCount} Free`}
-            />
+        <div className="flex items-center gap-2">
+          <div className="inline-flex h-9.5 flex-1 items-center divide-x divide-white/[0.08] overflow-hidden rounded-xl border border-white/[0.08] bg-[#0b0e17] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] sm:flex-initial">
+            <div className="flex flex-1 items-center justify-center gap-2 px-3.5 sm:flex-initial">
+              <span className="size-1.5 rounded-full bg-primary-cyan" />
+              <span className="font-mono text-[10px] uppercase tracking-wider text-sub">
+                Active
+              </span>
+              <span className="font-mono text-xs font-bold tabular-nums text-main">
+                {loading ? "..." : `${activeCount}/${screens.length}`}
+              </span>
+            </div>
+            <div className="flex flex-1 items-center justify-center gap-2 px-3.5 sm:flex-initial">
+              <span className="size-1.5 rounded-full bg-available" />
+              <span className="font-mono text-[10px] uppercase tracking-wider text-sub">
+                Free
+              </span>
+              <span className="font-mono text-xs font-bold tabular-nums text-available">
+                {loading ? "..." : availableCount}
+              </span>
+            </div>
           </div>
 
           <button
@@ -168,15 +237,15 @@ export default function Dashboard() {
             disabled={refreshing}
             title="Refresh live stations"
             aria-label="Refresh live stations"
-            className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border-divider bg-card-panel px-3.5 font-mono text-xs font-semibold text-main transition-all hover:border-primary-cyan/40 hover:text-primary-cyan active:scale-95 touch-manipulation"
+            className="inline-flex h-9.5 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#0b0e17] px-3 font-mono text-xs font-semibold text-sub transition-colors hover:border-white/[0.18] hover:text-main active:scale-[0.98] touch-manipulation"
           >
             <ArrowClockwise
-              size={15}
+              size={14}
               weight="bold"
               className={refreshing ? "animate-spin text-primary-cyan" : ""}
             />
             <span className="hidden sm:inline">
-              {refreshing ? "Syncing…" : "Refresh"}
+              {refreshing ? "Syncing" : "Refresh"}
             </span>
           </button>
         </div>
@@ -187,24 +256,137 @@ export default function Dashboard() {
         <div
           role="group"
           aria-label="Filter stations"
-          className="grid flex-1 grid-cols-3 gap-1 rounded-xl border border-border-divider bg-card-panel p-1 sm:inline-grid sm:w-auto sm:flex-initial"
+          className="inline-grid w-full grid-cols-3 gap-1 rounded-xl border border-white/[0.08] bg-[#090c14] p-1 sm:w-auto"
         >
-          {FILTERS.map(({ value, label }) => (
+          {FILTERS.map(({ value, label }) => {
+            const active = filter === value;
+            const count =
+              value === "all"
+                ? screens.length
+                : value === "occupied"
+                ? activeCount
+                : availableCount;
+            return (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setFilter(value)}
+                aria-pressed={active}
+                className={`relative flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-colors duration-150 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan/70 ${
+                  active ? "text-main" : "text-sub hover:text-main"
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="stations-filter-pill"
+                    transition={
+                      reduceMotion
+                        ? { duration: 0 }
+                        : { type: "spring", stiffness: 420, damping: 34 }
+                    }
+                    className="absolute inset-0 rounded-lg bg-white/[0.08] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]"
+                  />
+                )}
+                <span className="relative z-10">{label}</span>
+                {!loading && (
+                  <span
+                    className={`relative z-10 font-mono text-[10px] tabular-nums ${
+                      active ? "text-primary-cyan" : "text-sub/70"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Per-Staff Dashboard Customization Popover (Staff Workspace Only) */}
+        {isStaffWorkspace && (
+          <div className="relative" ref={customizeRef}>
             <button
-              key={value}
               type="button"
-              onClick={() => setFilter(value)}
-              aria-pressed={filter === value}
-              className={`h-8 cursor-pointer rounded-lg border px-3.5 text-xs font-semibold transition-colors duration-150 motion-reduce:transition-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan ${
-                filter === value
-                  ? "border-border-divider bg-app-bg text-main"
-                  : "border-transparent text-sub hover:text-main"
+              onClick={() => setCustomizeOpen((o) => !o)}
+              aria-expanded={customizeOpen}
+              className={`inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border px-3 font-mono text-xs font-semibold transition-colors active:scale-[0.98] ${
+                customizeOpen
+                  ? "border-primary-cyan/40 bg-primary-cyan/10 text-primary-cyan"
+                  : "border-white/[0.08] bg-[#0b0e17] text-sub hover:border-white/[0.18] hover:text-main"
               }`}
             >
-              {label}
+              <SlidersHorizontal size={14} weight="bold" aria-hidden="true" />
+              <span className="hidden sm:inline">Customize</span>
             </button>
-          ))}
-        </div>
+
+            <AnimatePresence>
+              {customizeOpen && (
+                <motion.div
+                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: -4 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: -4 }}
+                  transition={
+                    reduceMotion
+                      ? { duration: 0 }
+                      : { type: "spring", damping: 30, stiffness: 440 }
+                  }
+                  style={{ transformOrigin: "top right" }}
+                  className="absolute right-0 z-40 mt-2 w-68 overflow-hidden rounded-2xl border border-white/[0.1] bg-[#0b0e17]/95 shadow-[0_24px_60px_rgba(0,0,0,0.85),inset_0_1px_0_0_rgba(255,255,255,0.08)] backdrop-blur-xl"
+                >
+                  <div className="flex items-center justify-between border-b border-white/[0.07] bg-[#070910]/85 px-3.5 py-2.5">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-main">
+                      Dashboard Layout
+                    </span>
+                    <button
+                      type="button"
+                      onClick={resetWidgetPrefs}
+                      className="cursor-pointer font-mono text-[10px] text-sub transition-colors hover:text-primary-cyan"
+                    >
+                      Reset
+                    </button>
+                  </div>
+
+                  <div className="divide-y divide-white/[0.05] p-1.5">
+                    {WIDGET_OPTIONS.map(({ key, label, hint }) => {
+                      const enabled = Boolean(widgetPrefs[key]);
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          role="switch"
+                          aria-checked={enabled}
+                          onClick={() => toggleWidget(key)}
+                          className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-white/[0.04]"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-main">{label}</p>
+                            <p className="text-[10px] text-sub">{hint}</p>
+                          </div>
+                          <span
+                            aria-hidden="true"
+                            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
+                              enabled
+                                ? "border-primary-cyan/40 bg-primary-cyan/25"
+                                : "border-white/[0.1] bg-[#070910]"
+                            }`}
+                          >
+                            <span
+                              className={`inline-block size-3.5 rounded-full transition-transform ${
+                                enabled
+                                  ? "translate-x-4 bg-primary-cyan"
+                                  : "translate-x-0.5 bg-sub/60"
+                              }`}
+                            />
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
       </div>
 
       {/* Cards / Skeletons / Empty State */}
@@ -240,6 +422,9 @@ export default function Dashboard() {
           ))}
         </div>
       )}
+
+      {/* Optional Customizable Floor Widgets (Staff Workspace Only) */}
+      {isStaffWorkspace && <StaffFloorWidgets prefs={widgetPrefs} />}
 
       {/* Modals */}
       <StartSessionModal

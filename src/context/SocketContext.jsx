@@ -1,4 +1,4 @@
-// src/context/SocketContext.jsx
+// src/context/SocketContext.jsx — Socket.IO lifecycle, live staff presence, PWA wake reconnects, and global refresh bus
 import {
   createContext,
   useContext,
@@ -23,6 +23,7 @@ export const SocketProvider = ({ children }) => {
   const { user } = useAuth();
   const userId = user?._id;
 
+  // Broadcasts a window-level "grid:refresh-app" event so contexts/pages re-fetch live data without a full reload
   const triggerGlobalRefresh = useCallback(() => {
     setIsRefreshingApp(true);
     ensureSocketConnected();

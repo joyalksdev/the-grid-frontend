@@ -64,14 +64,14 @@ function UserAvatar({ src, name, className = "" }) {
 
 function AccountCard({ photoUrl, displayName, userHandle, roleBadgeClass, role }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-border-divider bg-app-bg p-3">
+    <div className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-[#070910] p-2.5">
       <div className="relative shrink-0">
         <UserAvatar
           src={photoUrl}
           name={displayName}
-          className="size-10 shrink-0 overflow-hidden rounded-full text-xs"
+          className="size-9 shrink-0 overflow-hidden rounded-full text-xs"
         />
-        <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-app-bg bg-available" />
+        <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-[#070910] bg-available" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col justify-center">
         <div className="flex items-center gap-1.5">
@@ -94,11 +94,11 @@ function AccountActions({ isProfileActive, onNavigate, onLogoutRequest }) {
       <Link
         to="/profile"
         onClick={onNavigate}
-        className={`group flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium text-sub transition-colors duration-150 hover:bg-app-bg hover:text-main ${FOCUS}`}
+        className={`group flex items-center justify-between rounded-xl px-2.5 py-2 text-xs font-medium text-sub transition-colors duration-150 hover:bg-white/[0.06] hover:text-main ${FOCUS}`}
       >
         <span className="flex items-center gap-2.5">
           <UserCircle
-            size={16}
+            size={15}
             aria-hidden="true"
             className="shrink-0 text-sub transition-colors group-hover:text-primary-cyan"
           />
@@ -107,14 +107,14 @@ function AccountActions({ isProfileActive, onNavigate, onLogoutRequest }) {
         {isProfileActive && <Check size={12} className="text-primary-cyan" />}
       </Link>
 
-      <div className="my-1 border-t border-border-divider/60" />
+      <div className="my-1 border-t border-white/[0.07]" />
 
       <button
         type="button"
         onClick={onLogoutRequest}
-        className={`group flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-occupied transition-colors duration-150 hover:bg-occupied/10 ${FOCUS}`}
+        className={`group flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-occupied transition-colors duration-150 hover:bg-occupied/10 ${FOCUS}`}
       >
-        <SignOut size={16} aria-hidden="true" className="shrink-0" />
+        <SignOut size={15} aria-hidden="true" className="shrink-0" />
         <span>Sign Out</span>
       </button>
     </div>
@@ -205,33 +205,31 @@ export default function Navbar() {
   return (
     <>
       {/* Desktop Top Header */}
-      <header className="sticky top-0 z-40 hidden h-14 w-full select-none border-b border-border-divider/80 bg-app-bg/90 font-body backdrop-blur-xl lg:block">
+      <header className="sticky top-0 z-40 hidden h-15 w-full select-none border-b border-white/[0.07] bg-[#05070E]/85 font-body backdrop-blur-xl lg:block">
         <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-6 lg:px-8">
-          <Link to="/" className={`group flex items-center gap-2.5 rounded-lg ${FOCUS}`}>
+          <Link to="/" className={`group flex items-center gap-2.5 rounded-xl py-1 ${FOCUS}`}>
             <img
               src="/logo.png"
               alt="The Grid"
-              width={28}
-              height={28}
+              width={26}
+              height={26}
               fetchPriority="high"
-              className="h-7 w-auto shrink-0 object-contain"
+              className="h-6.5 w-auto shrink-0 object-contain transition-transform duration-150 group-hover:scale-105"
             />
             <div className="flex flex-col justify-center leading-none">
               <span
                 translate="no"
-                className="font-logo text-sm font-bold uppercase tracking-wider text-main"
+                className="font-logo text-[14px] font-bold uppercase tracking-widest text-main"
               >
                 THE <span className="text-primary-cyan">GRID</span>
               </span>
-              <span className="mt-0.5 font-mono text-[9px] font-medium uppercase tracking-widest text-sub">
-                Operator Console
-              </span>
+      
             </div>
           </Link>
 
           <nav
             aria-label="Desktop Navigation"
-            className="flex items-center gap-1 rounded-xl border border-border-divider/70 bg-card-panel/60 p-1"
+            className="flex items-center gap-0.5 rounded-xl border border-white/[0.08] bg-[#090c14]/90 p-1 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)]"
           >
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -242,39 +240,65 @@ export default function Navbar() {
                   key={item.path}
                   to={item.path}
                   aria-current={active ? "page" : undefined}
-                  className={`relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors duration-150 ${FOCUS} ${
-                    active
-                      ? "bg-app-bg font-semibold text-main ring-1 ring-border-divider"
-                      : "text-sub hover:bg-app-bg/50 hover:text-main"
+                  className={`relative flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors duration-150 ${FOCUS} ${
+                    active ? "font-semibold text-main" : "text-sub hover:text-main"
                   }`}
                 >
+                  {active && (
+                    <motion.span
+                      layoutId="navbar-active-pill"
+                      transition={
+                        reduceMotion
+                          ? { duration: 0 }
+                          : { type: "spring", stiffness: 420, damping: 34 }
+                      }
+                      className="absolute inset-0 rounded-lg bg-white/[0.08] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.09)]"
+                    />
+                  )}
                   <Icon
-                    size={15}
+                    size={14}
                     aria-hidden="true"
                     weight={active ? "bold" : "regular"}
-                    className={active ? "text-primary-cyan" : "text-sub"}
+                    className={`relative z-10 transition-colors ${
+                      active ? "text-primary-cyan" : "text-sub/90"
+                    }`}
                   />
-                  <span>{item.label}</span>
+                  <span className="relative z-10">{item.label}</span>
                 </Link>
               );
             })}
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={triggerGlobalRefresh}
+              disabled={isRefreshingApp}
+              aria-label="Sync live console state"
+              title="Sync live state"
+              className={`grid size-9 cursor-pointer place-items-center rounded-xl border border-white/[0.08] bg-[#0b0e17] text-sub transition-colors hover:border-white/[0.18] hover:text-main active:scale-95 ${FOCUS}`}
+            >
+              <ArrowClockwise
+                size={15}
+                weight="bold"
+                className={isRefreshingApp ? "animate-spin text-primary-cyan" : ""}
+              />
+            </button>
+
             <button
               type="button"
               onClick={openDrawer}
               aria-label="Open notifications"
               title="Notifications"
-              className={`relative grid size-9 cursor-pointer place-items-center rounded-xl border border-border-divider bg-card-panel text-sub transition-colors hover:border-primary-cyan/40 hover:text-primary-cyan ${FOCUS}`}
+              className={`relative grid size-9 cursor-pointer place-items-center rounded-xl border border-white/[0.08] bg-[#0b0e17] text-sub transition-colors hover:border-white/[0.18] hover:text-main active:scale-95 ${FOCUS}`}
             >
               <Bell
-                size={16}
+                size={15}
                 weight={unreadCount > 0 ? "fill" : "regular"}
                 className={unreadCount > 0 ? "text-primary-cyan" : ""}
               />
               {unreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary-cyan px-1 font-mono text-[9px] font-bold text-app-bg">
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary-cyan px-1 font-mono text-[9px] font-bold text-[#05070E]">
                   {unreadCount > 99 ? "99+" : unreadCount}
                 </span>
               )}
@@ -287,26 +311,26 @@ export default function Navbar() {
                 onClick={() => setProfileDropdownOpen((open) => !open)}
                 aria-expanded={profileDropdownOpen}
                 aria-controls="profile-menu"
-                className={`group flex h-9 cursor-pointer items-center gap-2.5 rounded-xl border border-border-divider bg-card-panel pl-1.5 pr-2.5 text-left transition-colors duration-150 hover:border-sub/60 ${FOCUS}`}
+                className={`group flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-white/[0.08] bg-[#0b0e17] pl-1.5 pr-2.5 text-left transition-colors duration-150 hover:border-white/[0.18] active:scale-[0.98] ${FOCUS}`}
               >
                 <div className="relative shrink-0">
                   <UserAvatar
                     src={photoUrl}
                     name={displayName}
-                    className="size-7 shrink-0 overflow-hidden rounded-full text-xs"
+                    className="size-6.5 shrink-0 overflow-hidden rounded-full text-[11px]"
                   />
-                  <span className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full border border-card-panel bg-available" />
+                  <span className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full border border-[#0b0e17] bg-available" />
                 </div>
-                <div className="min-w-0 max-w-28 leading-tight">
+                <div className="min-w-0 max-w-26 leading-tight">
                   <p className="truncate text-xs font-semibold text-main">
                     {displayName}
                   </p>
-                  <p className="truncate font-mono text-[10px] text-sub">
+                  <p className="truncate font-mono text-[10px] text-sub/85">
                     {userHandle}
                   </p>
                 </div>
                 <CaretUpDown
-                  size={13}
+                  size={12}
                   aria-hidden="true"
                   className="shrink-0 text-sub transition-colors group-hover:text-main"
                 />
@@ -316,12 +340,16 @@ export default function Navbar() {
                 {profileDropdownOpen && (
                   <motion.div
                     id="profile-menu"
-                    initial={{ opacity: 0, scale: 0.96, y: -4 }}
+                    initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: -4 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.96, y: -4 }}
-                    transition={{ duration: reduceMotion ? 0 : 0.12, ease: "easeOut" }}
+                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: -4 }}
+                    transition={
+                      reduceMotion
+                        ? { duration: 0 }
+                        : { type: "spring", damping: 30, stiffness: 440 }
+                    }
                     style={{ transformOrigin: "top right" }}
-                    className="absolute right-0 z-50 mt-2 w-60 rounded-xl border border-border-divider bg-card-panel p-1.5 shadow-2xl shadow-black/70"
+                    className="absolute right-0 z-50 mt-2 w-60 rounded-2xl border border-white/[0.1] bg-[#0b0e17]/95 p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.85),inset_0_1px_0_0_rgba(255,255,255,0.08)] backdrop-blur-xl"
                   >
                     <AccountCard
                       photoUrl={photoUrl}

@@ -1,5 +1,5 @@
 // src/components/ui/Modal.jsx
-import React, { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { X } from "@phosphor-icons/react";
@@ -91,8 +91,6 @@ export default function Modal({
     };
   }, [isOpen]);
 
-  if (!isOpen) return null;
-
   const widthClass = WIDTH_CLASSES[size] || WIDTH_CLASSES.md;
 
   return createPortal(
@@ -100,7 +98,7 @@ export default function Modal({
       {isOpen && (
         <div
           data-lenis-prevent
-          className="fixed inset-0 z-50 flex items-end justify-center font-body sm:items-center sm:p-6"
+          className="fixed inset-0 z-[1000] flex items-end justify-center font-body sm:items-center sm:p-6"
         >
           <motion.div
             aria-hidden="true"
@@ -109,7 +107,7 @@ export default function Modal({
             exit={{ opacity: 0 }}
             transition={{ duration: reduceMotion ? 0 : 0.18 }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/70 backdrop-blur-xs"
+            className="absolute inset-0 bg-black/75 backdrop-blur-sm"
           />
 
           <motion.div
@@ -119,7 +117,7 @@ export default function Modal({
             aria-labelledby={titleId}
             tabIndex={-1}
             initial={
-              isDesktop ? { opacity: 0, scale: 0.97, y: 8 } : { y: "100%" }
+              isDesktop ? { opacity: 0, scale: 0.97, y: 10 } : { y: "100%" }
             }
             animate={isDesktop ? { opacity: 1, scale: 1, y: 0 } : { y: 0 }}
             exit={
@@ -128,23 +126,24 @@ export default function Modal({
             transition={
               reduceMotion
                 ? { duration: 0 }
-                : isDesktop
-                ? { duration: 0.16, ease: "easeOut" }
-                : { type: "spring", damping: 32, stiffness: 360 }
+                : { type: "spring", damping: 32, stiffness: 380 }
             }
-            className={`relative flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-b-0 border-border-divider bg-card-panel shadow-2xl shadow-black/80 focus-visible:outline-none ${widthClass} sm:mx-auto sm:rounded-xl sm:border`}
+            className={`relative flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-b-0 border-white/[0.1] bg-[#0b0e17] shadow-[0_28px_80px_rgba(0,0,0,0.85),inset_0_1px_0_0_rgba(255,255,255,0.08)] focus-visible:outline-none ${widthClass} sm:mx-auto sm:rounded-2xl sm:border`}
           >
             {/* Mobile Drag Handle */}
-            <div aria-hidden="true" className="flex justify-center pt-2.5 sm:hidden">
-              <span className="h-1 w-10 rounded-full bg-border-divider" />
+            <div
+              aria-hidden="true"
+              className="flex justify-center bg-[#070910]/85 pt-3 sm:hidden"
+            >
+              <span className="h-1 w-10 rounded-full bg-white/15" />
             </div>
 
             {/* Header */}
-            <div className="flex items-start justify-between gap-3 border-b border-border-divider/80 px-5 py-3.5">
+            <div className="flex items-start justify-between gap-3 border-b border-white/[0.07] bg-[#070910]/85 px-5 py-4">
               <div className="min-w-0">
                 <h2
                   id={titleId}
-                  className="font-heading text-base font-bold tracking-wide text-main"
+                  className="font-heading text-base font-bold tracking-tight text-main"
                 >
                   {title}
                 </h2>
@@ -157,9 +156,9 @@ export default function Modal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close modal"
-                className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-sub transition-colors hover:bg-app-bg hover:text-main focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan"
+                className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-sub transition-colors hover:bg-white/[0.08] hover:text-main active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan/70"
               >
-                <X size={16} aria-hidden="true" />
+                <X size={15} weight="bold" aria-hidden="true" />
               </button>
             </div>
 
@@ -170,7 +169,7 @@ export default function Modal({
 
             {/* Footer */}
             {footer && (
-              <div className="shrink-0 border-t border-border-divider/80 bg-card-panel px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5 sm:pb-4">
+              <div className="shrink-0 border-t border-white/[0.07] bg-[#070910]/90 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5 sm:pb-4">
                 {footer}
               </div>
             )}
