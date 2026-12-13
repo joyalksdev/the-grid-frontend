@@ -1,5 +1,5 @@
 // src/pages/ResetPasswordPage.jsx
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -16,6 +16,7 @@ import {
   ArrowLeft 
 } from '@phosphor-icons/react';
 import { authService } from '../services/authService';
+import { useBranding } from '../context/BrandingContext';
 import { notify } from '../utils/toastController';
 import Aurora from '../components/Aurora';
 
@@ -51,6 +52,7 @@ export default function ResetPassword() {
 
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
+  const { logoUrl, appName } = useBranding();
 
   const {
     register,
@@ -106,8 +108,8 @@ export default function ResetPassword() {
       >
         <div className="mb-6 flex justify-center">
           <img
-            src="/logo.png"
-            alt="The Grid"
+            src={logoUrl || "/logo.png"}
+            alt={appName || "The Grid"}
             width={80}
             height={80}
             fetchPriority="high"

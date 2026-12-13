@@ -1,6 +1,7 @@
 // src/pages/OnboardingPage.jsx
 import React, { useState, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
+import { useBranding } from "../context/BrandingContext";
 import {
   ShieldCheck,
   LockKey,
@@ -22,12 +23,36 @@ import axios from "axios";
 const INPUT =
   "h-10 w-full rounded-lg border border-border-divider bg-app-bg pl-10 pr-3.5 text-base text-main placeholder:text-sub/60 transition-colors focus:border-primary-cyan focus:outline-none focus:ring-1 focus:ring-primary-cyan/40 sm:text-xs";
 
+function OnboardingShell({ logoUrl, appName, children }) {
+  return (
+    <main className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-app-bg p-4 font-body text-main sm:p-6">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 bg-[linear-gradient(to_right,#1C243633_1px,transparent_1px),linear-gradient(to_bottom,#1C243633_1px,transparent_1px)] bg-[size:32px_32px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_60%,transparent_100%)]"
+      />
+      <div className="relative z-10 w-full max-w-md">
+        <div className="mb-5 flex justify-center">
+          <img
+            src={logoUrl || "/logo.png"}
+            alt={appName || "The Grid"}
+            width={64}
+            height={64}
+            className="h-14 w-auto object-contain"
+          />
+        </div>
+        {children}
+      </div>
+    </main>
+  );
+}
+
 export default function OnboardingPage() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
   const urlRole = searchParams.get("role") || "staff";
   const urlName = searchParams.get("name") || "";
   const navigate = useNavigate();
+  const { logoUrl, appName } = useBranding();
 
   const [currentStep, setCurrentStep] = useState(1);
 
@@ -90,7 +115,7 @@ export default function OnboardingPage() {
         } else {
           setInviteValid(false);
         }
-      } catch (err) {
+      } catch {
         if (token.startsWith("GRID-INV-")) {
           setInviteValid(true);
           setInvitedUser({ name: urlName, role: urlRole });
@@ -208,30 +233,9 @@ export default function OnboardingPage() {
     { id: 3, name: "Review" },
   ];
 
-  const Shell = ({ children }) => (
-    <main className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-app-bg p-4 font-body text-main sm:p-6">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 bg-[linear-gradient(to_right,#1C243633_1px,transparent_1px),linear-gradient(to_bottom,#1C243633_1px,transparent_1px)] bg-[size:32px_32px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_60%,transparent_100%)]"
-      />
-      <div className="relative z-10 w-full max-w-md">
-        <div className="mb-5 flex justify-center">
-          <img
-            src="/logo.png"
-            alt="The Grid"
-            width={64}
-            height={64}
-            className="h-14 w-auto object-contain"
-          />
-        </div>
-        {children}
-      </div>
-    </main>
-  );
-
   if (verifying) {
     return (
-      <Shell>
+      <OnboardingShell logoUrl={logoUrl} appName={appName}>
         <div className="flex flex-col items-center gap-3 rounded-xl border border-border-divider bg-card-panel p-8 text-center shadow-2xl">
           <CircleNotch size={24} className="animate-spin text-primary-cyan" />
           <div className="space-y-1">
@@ -239,13 +243,13 @@ export default function OnboardingPage() {
             <p className="font-mono text-xs text-sub">Checking invite token...</p>
           </div>
         </div>
-      </Shell>
+      </OnboardingShell>
     );
   }
 
   if (!inviteValid) {
     return (
-      <Shell>
+      <OnboardingShell logoUrl={logoUrl} appName={appName}>
         <div className="space-y-5 rounded-xl border border-border-divider bg-card-panel p-6 text-center shadow-2xl sm:p-8">
           <div className="mx-auto grid size-12 place-items-center rounded-xl border border-occupied/30 bg-occupied/10 text-occupied">
             <WarningCircle size={24} weight="bold" />
@@ -266,13 +270,13 @@ export default function OnboardingPage() {
             Return to Sign In
           </button>
         </div>
-      </Shell>
+      </OnboardingShell>
     );
   }
 
   if (success) {
     return (
-      <Shell>
+      <OnboardingShell logoUrl={logoUrl} appName={appName}>
         <div className="space-y-4 rounded-xl border border-border-divider bg-card-panel p-8 text-center shadow-2xl">
           <div className="mx-auto grid size-12 place-items-center rounded-xl border border-available/30 bg-available/10 text-available">
             <CheckCircle size={26} weight="fill" />
@@ -288,12 +292,12 @@ export default function OnboardingPage() {
             <span>Redirecting...</span>
           </div>
         </div>
-      </Shell>
+      </OnboardingShell>
     );
   }
 
   return (
-    <Shell>
+    <OnboardingShell logoUrl={logoUrl} appName={appName}>
       <div className="space-y-5 rounded-xl border border-border-divider bg-card-panel p-6 shadow-2xl sm:p-7">
         {/* Header */}
         <div className="text-center">
@@ -602,6 +606,6 @@ export default function OnboardingPage() {
           </div>
         </form>
       </div>
-    </Shell>
+    </OnboardingShell>
   );
 }

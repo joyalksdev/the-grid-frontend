@@ -5,7 +5,7 @@
 
 /* global __APP_VERSION__, __BUILD_TIME__ */
 export const APP_VERSION =
-  typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "3.5.0";
+  typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "3.6.0";
 
 export const APP_VERSION_LABEL = `v${APP_VERSION}`;
 
@@ -28,9 +28,47 @@ export function openWhatsNewModal() {
  */
 export const RELEASES = [
   {
+    version: "3.6.0",
+    date: "Dec 13, 2026",
+    badge: "Latest Release",
+    headline: "Early Payments, Undo Sessions, Theme Studio & Push Hardening",
+    summary:
+      "The Grid Console v3.6.0 fixes modal resets during live sync, adds Early Payment with quick discounts and Cancel/Undo session controls, launches the Admin Theme & Branding Studio (with interactive Christmas Snow & Snowman Workshop), and hardens Web Push & anti-bot security.",
+    highlights: [
+      {
+        type: "new",
+        icon: "sparkles",
+        title: "Early Payment, Quick Discounts & Cancel / Undo Session",
+        description:
+          "Record early payment right when starting or mid-session via the new 3-dot station menu with 1-tap discounts, or safely undo a mistakenly started session without logging bogus revenue.",
+      },
+      {
+        type: "new",
+        icon: "wrench",
+        title: "Admin Theme, Logo, Favicon & Home Screen Icon Studio",
+        description:
+          "Upload custom SVG/PNG logos, favicons, and full-bleed Add to Home Screen icons, save reusable occasion kits, and activate seasonal themes (Christmas interactive snow & Snowman Workshop, New Year, Diwali).",
+      },
+      {
+        type: "fixed",
+        icon: "push",
+        title: "Zero Duplicate Push Alerts & Auth-Locked Notifications",
+        description:
+          "Eliminated double notifications when the app is open, revoked push subscriptions automatically on sign-out or deactivation, and fixed Start Session / Checkout modal resets during 15s syncs.",
+      },
+      {
+        type: "security",
+        icon: "shield",
+        title: "AI Crawler Shield, Private SEO & Login Stability",
+        description:
+          "Blocked AI bots and search indexing across frontend and API headers, and added stale-chunk auto-recovery and WebGL unmount guards for seamless sign-ins.",
+      },
+    ],
+  },
+  {
     version: "3.5.0",
     date: "Dec 6, 2026",
-    badge: "Latest Release",
+    badge: "Previous",
     headline: "Customizable floor workspace, Customer Rate Display & UI overhaul",
     summary:
       "The Grid Console v3.5.0 upgrades the entire console design system, adds customizable staff widgets, introduces a full-screen customer rate board with GTA 6 18+ notices, and hardens automated backups.",

@@ -1,5 +1,5 @@
 // public/sw.js — The Grid PWA Service Worker & Background Web Push Handler
-const CACHE_NAME = "the-grid-shell-v2";
+const CACHE_NAME = "the-grid-shell-v3";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -35,7 +35,8 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
-// Background Web Push listener — wakes up iOS (16.4+ Home Screen App) & Android even when app is completely closed
+// Background Web Push listener — wakes up iOS (16.4+ Home Screen App) & Android when app is closed/backgrounded.
+// Suppresses redundant OS banner when an app window is already visibly focused (in-app toast/chime handles it).
 self.addEventListener("push", (event) => {
   let payload = {
     title: "The Grid — Console Alert",
@@ -60,7 +61,7 @@ self.addEventListener("push", (event) => {
     icon: payload.icon || "/logo.png",
     badge: payload.badge || "/logo.png",
     tag: payload.tag || `grid-${Date.now()}`,
-    renotify: true,
+    renotify: false,
     requireInteraction: payload.priority === "critical",
     vibrate: [180, 80, 180],
     data: {
@@ -69,7 +70,18 @@ self.addEventListener("push", (event) => {
   };
 
   event.waitUntil(
-    self.registration.showNotification(payload.title, options)
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clientList) => {
+        const hasFocusedVisibleClient = clientList.some(
+          (client) =>
+            client.visibilityState === "visible" && client.focused === true
+        );
+        if (hasFocusedVisibleClient) {
+          return;
+        }
+        return self.registration.showNotification(payload.title, options);
+      })
   );
 });
 

@@ -13,6 +13,9 @@ import { socket } from "../../services/socket";
 import { formatINR } from "../../utils/format";
 import { notify } from "../../utils/toastController";
 import Loader from "../../components/ui/Loader";
+import SeasonalCardDecor from "../../components/common/SeasonalCardDecor";
+import { useBranding } from "../../context/BrandingContext";
+import { useWinterPrefs } from "../../utils/winterPrefs";
 
 // Modular Subcomponents
 import LiveScreensGrid from "../../components/admin/LiveScreensGrid";
@@ -60,6 +63,9 @@ function DeltaBadge({ deltaPct }) {
 }
 
 export default function AnalyticsDashboard() {
+  const { ambientEffect } = useBranding();
+  const [winterPrefs] = useWinterPrefs();
+  const isSnowGlass = ambientEffect === "snow" && winterPrefs.cardSnow;
   const [selectedRange, setSelectedRange] = useState("30d");
   const [customStart, setCustomStart] = useState(todayISO);
   const [customEnd, setCustomEnd] = useState(todayISO);
@@ -438,8 +444,14 @@ export default function AnalyticsDashboard() {
             {/* 2. Vercel-Style 1px Hairline Metrics Ledger */}
             <section
               aria-label="Key performance metrics"
-              className="grid grid-cols-2 divide-x divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b0e17] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] lg:grid-cols-4 lg:divide-y-0"
+              className={`relative rounded-2xl border shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] ${
+                isSnowGlass
+                  ? "border-sky-100/[0.15] bg-[#0b0e17]/72 backdrop-blur-xl"
+                  : "border-white/[0.08] bg-[#0b0e17]"
+              }`}
             >
+              <SeasonalCardDecor />
+              <div className="grid grid-cols-2 divide-x divide-y divide-white/[0.06] overflow-hidden rounded-2xl lg:grid-cols-4 lg:divide-y-0">
               {/* Cell 1: Gross Revenue + Inline Cash/UPI Bar */}
               <div className="flex flex-col justify-between p-4 sm:p-5">
                 <div className="flex items-center justify-between gap-2">
@@ -521,6 +533,7 @@ export default function AnalyticsDashboard() {
                 <p className="mt-3 font-mono text-[11px] text-sub">
                   Busiest checkout window
                 </p>
+              </div>
               </div>
             </section>
 

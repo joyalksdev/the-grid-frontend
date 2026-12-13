@@ -12,7 +12,13 @@ const API = axios.create({
 API.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401 && window.location.pathname !== '/auth') {
+    const reqUrl = String(error.config?.url || '');
+    const isAuthProbe = reqUrl.includes('/auth/me') || reqUrl.includes('/auth/login');
+    if (
+      error.response?.status === 401 &&
+      !isAuthProbe &&
+      window.location.pathname !== '/auth'
+    ) {
       window.location.href = '/auth';
     }
     // Reject original error object so full error metadata remains intact for frontend catch blocks

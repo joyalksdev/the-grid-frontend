@@ -20,8 +20,8 @@ export const authService = {
     return response.data;
   },
 
-  logout: async () => {
-    const response = await API.post('/auth/logout');
+  logout: async (pushEndpoint = null) => {
+    const response = await API.post('/auth/logout', pushEndpoint ? { pushEndpoint } : {});
     return response.data;
   },
 

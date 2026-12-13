@@ -20,6 +20,7 @@ import {
 } from "@phosphor-icons/react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useAuth } from "../../context/AuthContext";
+import { useBranding } from "../../context/BrandingContext";
 import { useNotifications } from "../../context/NotificationContext";
 import { useSocket } from "../../context/SocketContext";
 import { notify } from "../../utils/toastController";
@@ -132,6 +133,7 @@ export default function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, isAdmin, logout } = useAuth();
+  const { logoUrl, appName } = useBranding();
   const {
     unreadCount,
     openDrawer,
@@ -209,8 +211,8 @@ export default function Navbar() {
         <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-6 lg:px-8">
           <Link to="/" className={`group flex items-center gap-2.5 rounded-xl py-1 ${FOCUS}`}>
             <img
-              src="/logo.png"
-              alt="The Grid"
+              src={logoUrl || "/logo.png"}
+              alt={appName || "The Grid"}
               width={26}
               height={26}
               fetchPriority="high"
@@ -221,9 +223,14 @@ export default function Navbar() {
                 translate="no"
                 className="font-logo text-[14px] font-bold uppercase tracking-widest text-main"
               >
-                THE <span className="text-primary-cyan">GRID</span>
+                {appName && appName.toUpperCase() !== "THE GRID" ? (
+                  appName
+                ) : (
+                  <>
+                    THE <span className="text-primary-cyan">GRID</span>
+                  </>
+                )}
               </span>
-      
             </div>
           </Link>
 
@@ -382,8 +389,8 @@ export default function Navbar() {
             className="flex min-h-10 items-center gap-2.5 py-1 touch-manipulation"
           >
             <img
-              src="/logo.png"
-              alt="The Grid"
+              src={logoUrl || "/logo.png"}
+              alt={appName || "The Grid"}
               width={24}
               height={24}
               className="h-6 w-auto object-contain"
@@ -392,7 +399,13 @@ export default function Navbar() {
               translate="no"
               className="font-logo text-xs font-bold uppercase tracking-wider text-main"
             >
-              THE <span className="text-primary-cyan">GRID</span>
+              {appName && appName.toUpperCase() !== "THE GRID" ? (
+                appName
+              ) : (
+                <>
+                  THE <span className="text-primary-cyan">GRID</span>
+                </>
+              )}
             </span>
           </Link>
 

@@ -2,6 +2,7 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { authService } from '../services/authService';
 import { socket } from '../services/socket';
+import { unsubscribeBackgroundPush } from '../utils/browserNotifications';
 
 const AuthContext = createContext(null);
 
@@ -17,6 +18,8 @@ export const AuthProvider = ({ children }) => {
         setUser(data.user);
       } catch {
         setUser(null); // Cookie is missing, invalid, or expired
+        // Revoke any lingering PushManager subscription on unauthenticated devices
+        unsubscribeBackgroundPush(false).catch(() => {});
       } finally {
         setLoading(false);
       }
@@ -33,10 +36,14 @@ export const AuthProvider = ({ children }) => {
 
   const logout = async () => {
     try {
+      // Unsubscribe Web Push BEFORE clearing auth cookie so backend removes this device immediately
+      const pushEndpoint = await unsubscribeBackgroundPush(true).catch(
+        () => null
+      );
       if (user?._id && socket?.connected) {
         socket.emit('leave_user', { userId: user._id });
       }
-      await authService.logout();
+      await authService.logout(pushEndpoint);
     } finally {
       setUser(null); // Clear local state regardless of API failure
     }

@@ -37,6 +37,7 @@ export function TimerProvider({ children }) {
   const [lastSyncedAt, setLastSyncedAt] = useState(() => Date.now());
   const alertedSessions = useRef(new Set());
   const warningAlertedSessions = useRef(new Set());
+  const recentlyCancelledIds = useRef(new Set());
 
   const socketContext = useSocket();
   const socket = socketContext?.socket;
@@ -176,6 +177,20 @@ export function TimerProvider({ children }) {
         .catch(() => {});
     };
 
+    const handleSessionCancelled = (payload) => {
+      if (!payload) return;
+      const key = String(payload.screenId ?? "");
+      if (key) {
+        recentlyCancelledIds.current.add(key);
+        setTimeout(() => {
+          recentlyCancelledIds.current.delete(key);
+        }, 4000);
+      }
+      const name = payload.name || "Station";
+      const player = payload.player || "Session";
+      notify.success(`Cancelled ${player}'s session on ${name}`);
+    };
+
     const handleScreenUpdated = (updatedScreen) => {
       if (!updatedScreen) return;
       setLastSyncedAt(Date.now());
@@ -187,37 +202,26 @@ export function TimerProvider({ children }) {
 
         if (oldScreen) {
           const name = updatedScreen.name || oldScreen.name || "Station";
+          const screenKey = String(updatedScreen.screenId ?? oldScreen.screenId ?? "");
 
-          // 1. Session Started
+          // 1. Session Started (OS push is dispatched by backend Web Push when app is backgrounded)
           if (
             oldScreen.status !== "occupied" &&
             updatedScreen.status === "occupied"
           ) {
             const player = updatedScreen.activeSession?.player || "Guest";
             notify.success(`Session started for ${player} on ${name}`);
-            if (document.visibilityState === "visible") {
-              sendBrowserNotification(`Session Started · ${name}`, {
-                body: `${player} is now active on ${name}.`,
-                tag: `session-start-${updatedScreen._id || name}`,
-                url: "/screens",
-              });
-            }
           }
-          // 2. Session Checked Out / Ended
+          // 2. Session Checked Out / Ended (skip checkout toast if it was just cancelled)
           else if (
             oldScreen.status === "occupied" &&
             updatedScreen.status !== "occupied"
           ) {
-            notify.checkout(
-              `${name} Checkout`,
-              "Station has been checked out."
-            );
-            if (document.visibilityState === "visible") {
-              sendBrowserNotification(`${name} Checked Out`, {
-                body: "Station session completed and logged.",
-                tag: `session-checkout-${updatedScreen._id || name}`,
-                url: "/logs",
-              });
+            if (!recentlyCancelledIds.current.has(screenKey)) {
+              notify.checkout(
+                `${name} Checkout`,
+                "Station has been checked out."
+              );
             }
           }
           // 3. Session Extended
@@ -238,6 +242,19 @@ export function TimerProvider({ children }) {
             const addedMins = Math.round((newEnd - oldEnd) / 60000);
             notify.success(`+${addedMins} Mins added to ${name}`);
           }
+          // 4. Early Payment Recorded or Updated
+          else if (
+            oldScreen.status === "occupied" &&
+            updatedScreen.status === "occupied" &&
+            updatedScreen.activeSession?.isPrepaid &&
+            (!oldScreen.activeSession?.isPrepaid ||
+              oldScreen.activeSession?.paidAmount !== updatedScreen.activeSession?.paidAmount ||
+              oldScreen.activeSession?.paymentType !== updatedScreen.activeSession?.paymentType)
+          ) {
+            const paid = updatedScreen.activeSession?.paidAmount ?? 0;
+            const method = updatedScreen.activeSession?.paymentType || "Cash";
+            notify.success(`Payment received (₹${paid} · ${method}) for ${name}`);
+          }
         }
 
         return prevScreens.map((screen) =>
@@ -254,11 +271,13 @@ export function TimerProvider({ children }) {
     };
 
     socket.on("connect", handleSocketConnect);
+    socket.on("screen_session_cancelled", handleSessionCancelled);
     socket.on("screen_updated", handleScreenUpdated);
     socket.on("screens_updated", handleScreensUpdated);
 
     return () => {
       socket.off("connect", handleSocketConnect);
+      socket.off("screen_session_cancelled", handleSessionCancelled);
       socket.off("screen_updated", handleScreenUpdated);
       socket.off("screens_updated", handleScreensUpdated);
     };
@@ -324,14 +343,78 @@ export function TimerProvider({ children }) {
         setScreens((prev) =>
           prev.map((s) => (isSameScreen(s, res.screen) ? res.screen : s))
         );
-      } else {
-        await fetchScreens(true);
+        return res.screen;
       }
+      await fetchScreens(true);
+      return null;
     } catch (err) {
       await fetchScreens(true);
       notify.error(
         err.response?.data?.error || err.message || "Could not start session"
       );
+      throw err;
+    }
+  };
+
+  const recordEarlyPayment = async ({
+    screenId,
+    finalCost,
+    discountAmount,
+    paymentType,
+    splitDetails,
+  }) => {
+    try {
+      const res = await screenService.recordEarlyPayment(screenId, {
+        finalCost,
+        discountAmount,
+        paymentType,
+        splitDetails,
+      });
+      if (res?.screen) {
+        setScreens((prev) =>
+          prev.map((s) => (isSameScreen(s, res.screen) ? res.screen : s))
+        );
+        return res.screen;
+      }
+      await fetchScreens(true);
+      return null;
+    } catch (err) {
+      await fetchScreens(true);
+      notify.error(
+        err.response?.data?.error ||
+          err.message ||
+          "Could not record early payment"
+      );
+      throw err;
+    }
+  };
+
+  const cancelSession = async (screenId, reason = "Started by mistake") => {
+    const key = String(screenId ?? "");
+    if (key) {
+      recentlyCancelledIds.current.add(key);
+      setTimeout(() => {
+        recentlyCancelledIds.current.delete(key);
+      }, 4000);
+    }
+    try {
+      const res = await screenService.cancelSession(screenId, { reason });
+      if (res?.screen) {
+        setScreens((prev) =>
+          prev.map((s) => (isSameScreen(s, res.screen) ? res.screen : s))
+        );
+        return res.screen;
+      }
+      await fetchScreens(true);
+      return null;
+    } catch (err) {
+      await fetchScreens(true);
+      const errMsg = err.response?.data?.error || err.message || "";
+      if (/no active session/i.test(errMsg)) {
+        notify.success("Station is already available — synced live status");
+        return null;
+      }
+      notify.error(errMsg || "Could not cancel session");
       throw err;
     }
   };
@@ -403,6 +486,8 @@ export function TimerProvider({ children }) {
         fetchScreens,
         startSession,
         extendSession,
+        recordEarlyPayment,
+        cancelSession,
         checkoutSession,
       }}
     >

@@ -3,6 +3,7 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { BrandingProvider } from "./context/BrandingContext";
 import { TimerProvider } from "./context/TimerContext";
 import { SocketProvider } from "./context/SocketContext";
 import { PricingProvider } from "./context/PricingContext";
@@ -11,6 +12,8 @@ import { ProtectedRoute } from "./components/ProtectedRoute";
 import NotificationDrawer from "./components/notifications/NotificationDrawer";
 import ImportantNotificationModal from "./components/notifications/ImportantNotificationModal";
 import WhatsNewModal from "./components/common/WhatsNewModal";
+import SeasonalAmbientOverlay from "./components/common/SeasonalAmbientOverlay";
+import SnowmanWorkshop from "./components/common/SnowmanWorkshop";
 import {
   ErrorBoundary,
   GlobalErrorCatcher,
@@ -20,27 +23,52 @@ import RootLayout from "./components/layout/RootLayout";
 import AdminLayout from "./components/layout/AdminLayout";
 import Loader from "./components/ui/Loader";
 
+// Auto-recover cleanly if a lazy route chunk hash became stale after a fresh deploy
+function lazyWithRetry(importer) {
+  return lazy(() =>
+    importer().catch((err) => {
+      const msg = String(err?.message || "");
+      const isChunkError =
+        err?.name === "ChunkLoadError" ||
+        /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(
+          msg
+        );
+      if (isChunkError && typeof window !== "undefined") {
+        const key = "grid_chunk_reload_ts";
+        const lastReload = Number(sessionStorage.getItem(key) || 0);
+        if (Date.now() - lastReload > 15000) {
+          sessionStorage.setItem(key, String(Date.now()));
+          window.location.reload();
+          return new Promise(() => {});
+        }
+      }
+      throw err;
+    })
+  );
+}
+
 // Lazy-loaded Route Pages for Fast Bundle Splitting
-const Dashboard = lazy(() => import("./pages/Dashboard"));
-const Pricing = lazy(() => import("./pages/Pricing"));
-const Profile = lazy(() => import("./pages/Profile"));
-const Auth = lazy(() => import("./pages/Auth"));
-const OnboardingPage = lazy(() => import("./pages/OnboardingPage"));
-const UserManagementPage = lazy(() => import("./pages/admin/UserManagementPage"));
-const UserRequestsPage = lazy(() => import("./pages/admin/UserRequestsPage"));
-const Logs = lazy(() => import("./pages/Logs"));
-const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
-const Tasks = lazy(() => import("./pages/Tasks"));
-const Hardware = lazy(() => import("./pages/Hardware"));
-const TaskManager = lazy(() => import("./pages/admin/TaskManager"));
-const ResetPassword = lazy(() => import("./pages/ResetPassword"));
-const DailyReport = lazy(() => import("./pages/DailyReport"));
-const PricingManagerPage = lazy(() => import("./pages/admin/PricingManagerPage"));
-const GamesManagement = lazy(() => import("./pages/admin/GamesManagement"));
-const BookingsPage = lazy(() => import("./pages/admin/BookingsPage"));
-const CreateBookingPage = lazy(() => import("./pages/admin/CreateBookingPage"));
-const NotificationsPage = lazy(() => import("./pages/admin/NotificationsPage"));
-const DeveloperToolsPage = lazy(() => import("./pages/admin/DeveloperToolsPage"));
+const Dashboard = lazyWithRetry(() => import("./pages/Dashboard"));
+const Pricing = lazyWithRetry(() => import("./pages/Pricing"));
+const Profile = lazyWithRetry(() => import("./pages/Profile"));
+const Auth = lazyWithRetry(() => import("./pages/Auth"));
+const OnboardingPage = lazyWithRetry(() => import("./pages/OnboardingPage"));
+const UserManagementPage = lazyWithRetry(() => import("./pages/admin/UserManagementPage"));
+const UserRequestsPage = lazyWithRetry(() => import("./pages/admin/UserRequestsPage"));
+const Logs = lazyWithRetry(() => import("./pages/Logs"));
+const AdminDashboard = lazyWithRetry(() => import("./pages/admin/AdminDashboard"));
+const Tasks = lazyWithRetry(() => import("./pages/Tasks"));
+const Hardware = lazyWithRetry(() => import("./pages/Hardware"));
+const TaskManager = lazyWithRetry(() => import("./pages/admin/TaskManager"));
+const ResetPassword = lazyWithRetry(() => import("./pages/ResetPassword"));
+const DailyReport = lazyWithRetry(() => import("./pages/DailyReport"));
+const PricingManagerPage = lazyWithRetry(() => import("./pages/admin/PricingManagerPage"));
+const GamesManagement = lazyWithRetry(() => import("./pages/admin/GamesManagement"));
+const BookingsPage = lazyWithRetry(() => import("./pages/admin/BookingsPage"));
+const CreateBookingPage = lazyWithRetry(() => import("./pages/admin/CreateBookingPage"));
+const NotificationsPage = lazyWithRetry(() => import("./pages/admin/NotificationsPage"));
+const DeveloperToolsPage = lazyWithRetry(() => import("./pages/admin/DeveloperToolsPage"));
+const BrandingSettingsPage = lazyWithRetry(() => import("./pages/admin/BrandingSettingsPage"));
 
 function FullScreenLoader() {
   return (
@@ -122,6 +150,14 @@ function MainAppRoutes() {
             element={
               <Suspense fallback={<PageFallback />}>
                 <UserRequestsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/settings/branding"
+            element={
+              <Suspense fallback={<PageFallback />}>
+                <BrandingSettingsPage />
               </Suspense>
             }
           />
@@ -366,8 +402,11 @@ function MainAppRoutes() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <Router>
+    <BrandingProvider>
+      <SeasonalAmbientOverlay />
+      <AuthProvider>
+        <SnowmanWorkshop />
+        <Router>
         <Routes>
           <Route path="/auth" element={<AuthenticatedAuthRoute />} />
           <Route
@@ -444,5 +483,6 @@ export default function App() {
         }}
       />
     </AuthProvider>
+    </BrandingProvider>
   );
 }

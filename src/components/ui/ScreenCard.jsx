@@ -2,12 +2,21 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import {
-  Clock,
+  ArrowCounterClockwise,
   BellRinging,
+  CheckCircle,
+  Clock,
+  DotsThreeVertical,
   GameController,
   Plus,
+  Receipt,
 } from "@phosphor-icons/react";
 import { playTimerAlertSound } from "../../utils/audioAlert";
+import { formatINR } from "../../utils/format";
+import Dropdown from "./Dropdown";
+import SeasonalCardDecor from "../common/SeasonalCardDecor";
+import { useBranding } from "../../context/BrandingContext";
+import { useWinterPrefs } from "../../utils/winterPrefs";
 
 const WARNING_MS = 10 * 60 * 1000;
 
@@ -65,11 +74,16 @@ export default function ScreenCard({
   onStartSession,
   onCheckoutPrompt,
   onExtendPrompt,
+  onEarlyPaymentPrompt,
+  onCancelPrompt,
 }) {
   const { name, type, status, activeSession } = screen;
   const screenIdentifier = screen.screenId || screen.id || screen._id;
 
   const reduceMotion = useReducedMotion();
+  const { ambientEffect } = useBranding();
+  const [winterPrefs] = useWinterPrefs();
+  const isSnowGlass = ambientEffect === "snow" && winterPrefs.cardSnow;
   const [nowMs, setNowMs] = useState(() => Date.now());
   const sawRunning = useRef(false);
   const alertedFor = useRef(null);
@@ -133,6 +147,34 @@ export default function ScreenCard({
       : null;
   const progress = totalMs ? Math.min(1, Math.max(0, msLeft / totalMs)) : null;
 
+  const isPrepaid = isOccupied && Boolean(activeSession?.isPrepaid);
+  const paidAmount = Number(activeSession?.paidAmount || 0);
+  const discountAmount = Number(activeSession?.discountAmount || 0);
+  const estimatedCost = Number(activeSession?.estimatedCost || 0);
+  const extensionDue = isPrepaid
+    ? Math.max(0, estimatedCost - (paidAmount + discountAmount))
+    : 0;
+
+  const menuItems = [
+    {
+      label: isPrepaid ? "Update Early Payment" : "Payment Received",
+      icon: <Receipt size={15} weight="duotone" />,
+      onClick: () => onEarlyPaymentPrompt?.(screenIdentifier),
+    },
+    {
+      label: "Extend Session",
+      icon: <Clock size={15} weight="duotone" />,
+      onClick: () => onExtendPrompt?.(screenIdentifier),
+    },
+    { type: "divider" },
+    {
+      label: "Cancel / Undo Session",
+      icon: <ArrowCounterClockwise size={15} weight="bold" />,
+      danger: true,
+      onClick: () => onCancelPrompt?.(screenIdentifier),
+    },
+  ];
+
   const timerColor = timeUp
     ? "text-occupied"
     : isWarning
@@ -148,13 +190,21 @@ export default function ScreenCard({
 
   return (
     <article
-      className={`relative flex min-h-64 flex-col rounded-2xl border bg-[#0b0e17] p-4 shadow-[0_12px_32px_rgba(0,0,0,0.45),inset_0_1px_0_0_rgba(255,255,255,0.06)] transition-colors duration-150 motion-reduce:transition-none sm:p-5 ${
+      className={`relative flex min-h-64 flex-col rounded-2xl border p-4 shadow-[0_12px_32px_rgba(0,0,0,0.45),inset_0_1px_0_0_rgba(255,255,255,0.06)] transition-colors duration-150 motion-reduce:transition-none sm:p-5 ${
+        isSnowGlass
+          ? "bg-[#0b0e17]/72 backdrop-blur-xl"
+          : "bg-[#0b0e17]"
+      } ${
         timeUp
           ? "border-occupied/60"
           : isGta6
           ? "border-fuchsia-400/40"
           : isOccupied
-          ? "border-primary-cyan/25"
+          ? isSnowGlass
+            ? "border-sky-200/30"
+            : "border-primary-cyan/25"
+          : isSnowGlass
+          ? "border-sky-100/[0.16] hover:border-sky-100/[0.26]"
           : "border-white/[0.08] hover:border-white/[0.16]"
       }`}
     >
@@ -168,12 +218,14 @@ export default function ScreenCard({
         />
       )}
 
+      <SeasonalCardDecor />
+
       <p role="status" className="sr-only">
         {timeUp ? `Time is up on ${name}.` : ""}
       </p>
 
       {/* Header */}
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate font-mono text-[10px] uppercase tracking-wider text-sub">
             {type}
@@ -183,12 +235,31 @@ export default function ScreenCard({
           </h3>
         </div>
 
-        <span
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${BADGE_STYLES[state]}`}
-        >
-          <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-          {BADGE_LABELS[state]}
-        </span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${BADGE_STYLES[state]}`}
+          >
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+            {BADGE_LABELS[state]}
+          </span>
+
+          {isOccupied && (
+            <Dropdown
+              align="right"
+              items={menuItems}
+              trigger={
+                <button
+                  type="button"
+                  aria-label={`Session options for ${name}`}
+                  title="Session options"
+                  className={`grid size-7 place-items-center rounded-lg border border-white/[0.08] bg-[#070910] text-sub transition-colors duration-150 hover:border-white/[0.2] hover:bg-white/[0.05] hover:text-main active:scale-95 touch-manipulation ${FOCUS}`}
+                >
+                  <DotsThreeVertical size={16} weight="bold" aria-hidden="true" />
+                </button>
+              }
+            />
+          )}
+        </div>
       </div>
 
       {/* Body */}
@@ -273,6 +344,47 @@ export default function ScreenCard({
               </div>
             </dl>
 
+            {isPrepaid && (
+              <button
+                type="button"
+                onClick={() => onEarlyPaymentPrompt?.(screenIdentifier)}
+                title="Click to view or update early payment"
+                className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-left transition-colors touch-manipulation ${FOCUS} ${
+                  extensionDue > 0
+                    ? "border-warning/30 bg-warning/[0.07] hover:border-warning/50"
+                    : "border-available/30 bg-available/[0.07] hover:border-available/50"
+                }`}
+              >
+                <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-mono text-[11px] font-semibold text-available">
+                  <CheckCircle
+                    size={13}
+                    weight="fill"
+                    aria-hidden="true"
+                    className="shrink-0"
+                  />
+                  <span className="truncate tabular-nums">
+                    Paid {formatINR(paidAmount)}
+                    {activeSession?.paymentType
+                      ? ` · ${activeSession.paymentType}`
+                      : ""}
+                  </span>
+                </span>
+                {extensionDue > 0 ? (
+                  <span className="shrink-0 font-mono text-[10px] font-bold tabular-nums text-warning">
+                    Due {formatINR(extensionDue)}
+                  </span>
+                ) : discountAmount > 0 ? (
+                  <span className="shrink-0 font-mono text-[10px] font-medium tabular-nums text-available/80">
+                    -{formatINR(discountAmount)}
+                  </span>
+                ) : (
+                  <span className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-wider text-available">
+                    Settled
+                  </span>
+                )}
+              </button>
+            )}
+
             <dl className="grid grid-cols-2 gap-3 rounded-xl border border-white/[0.07] bg-[#070910] px-3 py-2">
               <div className="min-w-0">
                 <dt className="font-mono text-[9px] uppercase tracking-wider text-sub">
@@ -322,7 +434,7 @@ export default function ScreenCard({
                   : BTN_PRIMARY
               }
             >
-              Checkout
+              {isPrepaid && extensionDue === 0 ? "End Session" : "Checkout"}
             </button>
           </div>
         ) : (

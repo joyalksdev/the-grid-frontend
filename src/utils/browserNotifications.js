@@ -92,6 +92,37 @@ export async function syncBackgroundPushSubscription() {
   }
 }
 
+/**
+ * Unsubscribes this device from Web Push (both backend MongoDB & browser PushManager)
+ * so logged-out or unauthenticated Home Screen devices never receive notifications.
+ */
+export async function unsubscribeBackgroundPush(notifyBackend = true) {
+  if (typeof window === "undefined") return null;
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+    return null;
+  }
+
+  try {
+    const registration = await navigator.serviceWorker.getRegistration();
+    if (!registration?.pushManager) return null;
+
+    const subscription = await registration.pushManager.getSubscription();
+    if (!subscription) return null;
+
+    const endpoint = subscription.endpoint;
+
+    if (notifyBackend && endpoint) {
+      await notificationService.unsubscribePush(endpoint).catch(() => {});
+    }
+
+    await subscription.unsubscribe().catch(() => {});
+    return endpoint;
+  } catch (err) {
+    console.warn("[WebPush] Unsubscribe warning:", err?.message);
+    return null;
+  }
+}
+
 export async function requestBrowserNotificationPermission() {
   if (!isBrowserNotificationSupported()) {
     if (isIOSDevice() && !isStandalonePWA()) {
@@ -101,9 +132,6 @@ export async function requestBrowserNotificationPermission() {
   }
   try {
     const result = await window.Notification.requestPermission();
-    if (result === "granted") {
-      await syncBackgroundPushSubscription();
-    }
     return result;
   } catch {
     return window.Notification.permission;
@@ -117,12 +145,17 @@ export async function sendBrowserNotification(
   if (!isBrowserNotificationSupported()) return false;
   if (window.Notification.permission !== "granted") return false;
 
+  const cachedIcon =
+    (typeof window !== "undefined" &&
+      window.__GRID_BRANDING__?.logoUrl) ||
+    "/logo.png";
+
   const options = {
     body,
-    icon: "/logo.png",
-    badge: "/logo.png",
+    icon: cachedIcon,
+    badge: cachedIcon,
     tag,
-    renotify: Boolean(tag),
+    renotify: false,
     data: { url },
   };
 

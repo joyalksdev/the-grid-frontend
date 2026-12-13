@@ -22,9 +22,11 @@ import {
   ArrowClockwise,
   DotsNine,
   Check,
+  Palette,
 } from "@phosphor-icons/react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useAuth } from "../../context/AuthContext";
+import { useBranding } from "../../context/BrandingContext";
 import { useNotifications } from "../../context/NotificationContext";
 import { useSocket } from "../../context/SocketContext";
 import { notify } from "../../utils/toastController";
@@ -98,6 +100,7 @@ export default function Sidebar() {
   const profileMenuRef = useRef(null);
 
   const { user, logout } = useAuth();
+  const { logoUrl, appName } = useBranding();
   const {
     unreadCount,
     openDrawer,
@@ -163,6 +166,7 @@ export default function Sidebar() {
     { label: "Notifications", path: "/notifications", icon: Bell, badge: unreadCount },
     { label: "Team Members", path: "/settings/users", icon: Users },
     { label: "Invites & Access", path: "/settings/requests", icon: Key },
+    { label: "Branding & Icons", path: "/settings/branding", icon: Palette },
   ];
 
   const mobilePrimaryTabs = [
@@ -181,6 +185,7 @@ export default function Sidebar() {
     { label: "Notifications", path: "/notifications", icon: Bell, badge: unreadCount },
     { label: "Team Members", path: "/settings/users", icon: Users },
     { label: "Invites & Access", path: "/settings/requests", icon: Key },
+    { label: "Branding & Icons", path: "/settings/branding", icon: Palette },
     { label: "Account Settings", path: "/profile", icon: UserCircle },
   ];
 
@@ -265,8 +270,8 @@ export default function Sidebar() {
             className="flex min-h-10 items-center gap-2.5 py-1 touch-manipulation"
           >
             <img
-              src="/logo.png"
-              alt="The Grid"
+              src={logoUrl || "/logo.png"}
+              alt={appName || "The Grid"}
               width={22}
               height={22}
               className="h-5.5 w-auto object-contain"
@@ -276,7 +281,13 @@ export default function Sidebar() {
                 translate="no"
                 className="font-logo text-xs font-bold uppercase tracking-wider text-main"
               >
-                THE <span className="text-primary-cyan">GRID</span>
+                {appName && appName.toUpperCase() !== "THE GRID" ? (
+                  appName
+                ) : (
+                  <>
+                    THE <span className="text-primary-cyan">GRID</span>
+                  </>
+                )}
               </span>
               <span className="rounded border border-border-divider bg-card-panel px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-wider text-sub">
                 Admin
@@ -515,8 +526,8 @@ export default function Sidebar() {
               }`}
             >
               <img
-                src="/logo.png"
-                alt="The Grid"
+                src={logoUrl || "/logo.png"}
+                alt={appName || "The Grid"}
                 width={28}
                 height={28}
                 className="h-7 w-auto shrink-0 object-contain"
@@ -526,9 +537,14 @@ export default function Sidebar() {
                   translate="no"
                   className="font-logo text-sm font-bold uppercase tracking-wider text-main"
                 >
-                  THE <span className="text-primary-cyan">GRID</span>
+                  {appName && appName.toUpperCase() !== "THE GRID" ? (
+                    appName
+                  ) : (
+                    <>
+                      THE <span className="text-primary-cyan">GRID</span>
+                    </>
+                  )}
                 </span>
-  
               </FadeLabel>
             </Link>
 

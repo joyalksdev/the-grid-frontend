@@ -240,7 +240,6 @@ export default function Aurora({
 }) {
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
-  const wakeRef = useRef(null);
   const stops = (Array.isArray(colorStops) ? colorStops : []).filter(Boolean).map(String).slice(0, MAX_STOPS);
   const settings = {
     stops: stops.length >= 2 ? stops : stops.length === 1 ? [stops[0], stops[0]] : ['#5227FF', '#7cff67'],
@@ -262,7 +261,9 @@ export default function Aurora({
     dpr
   };
   const settingsRef = useRef(settings);
-  settingsRef.current = settings;
+  useEffect(() => {
+    settingsRef.current = settings;
+  });
 
   useEffect(() => {
     const container = containerRef.current;
@@ -284,14 +285,16 @@ export default function Aurora({
     }
 
     // Handle Context Loss safely so it auto-recovers instead of throwing a fatal error
+    let disposed = false;
+
     const handleContextLost = (e) => {
       e.preventDefault();
-      console.warn('WebGL context lost. Attempting recovery...');
+      disposed = true;
+      cancelAnimationFrame(raf);
     };
 
     const handleContextRestored = () => {
-      console.log('WebGL context restored. Re-initializing...');
-      window.location.reload(); // Hard safety refresh to re-bind shaders cleanly
+      // Gracefully ignore rather than forcing a jarring page reload during login
     };
 
     canvas.addEventListener('webglcontextlost', handleContextLost, false);
@@ -342,34 +345,39 @@ export default function Aurora({
     let visible = true;
 
     const render = () => {
-      const s = settingsRef.current;
-      unwrapHues(s.stops.map(value => toOklch(parse(value)))).forEach((stop, index) => palette.set(stop, index * 3));
-      const reveal = state.reveal;
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.useProgram(program.program);
-      gl.bindVertexArray(vao);
-      gl.uniform2f(u.uResolution, canvas.width, canvas.height);
-      gl.uniform1f(u.uTime, s.time !== undefined ? s.time * s.speed * 0.1 : state.clock);
-      gl.uniform3fv(u.uStops, palette);
-      gl.uniform1i(u.uStopCount, s.stops.length);
-      gl.uniform1f(u.uAmplitude, s.amplitude);
-      gl.uniform1f(u.uBlend, s.blend);
-      gl.uniform1f(u.uHeight, s.height);
-      gl.uniform1f(u.uScale, s.scale);
-      gl.uniform1f(u.uGlow, s.glow);
-      gl.uniform1f(u.uBrightness, s.brightness);
-      gl.uniform1i(u.uLayers, s.layers);
-      gl.uniform1f(u.uFlip, s.flip);
-      gl.uniform3f(u.uPointer, state.px, state.py, state.reach);
-      gl.uniform1f(u.uReveal, 1 - Math.pow(1 - reveal, 3));
-      gl.uniform1f(u.uOpacity, s.opacity);
-      gl.uniform1f(u.uLightMode, s.lightMode ? 1 : 0);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (disposed || !gl || gl.isContextLost()) return;
+      try {
+        const s = settingsRef.current;
+        unwrapHues(s.stops.map(value => toOklch(parse(value)))).forEach((stop, index) => palette.set(stop, index * 3));
+        const reveal = state.reveal;
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.useProgram(program.program);
+        gl.bindVertexArray(vao);
+        gl.uniform2f(u.uResolution, canvas.width, canvas.height);
+        gl.uniform1f(u.uTime, s.time !== undefined ? s.time * s.speed * 0.1 : state.clock);
+        gl.uniform3fv(u.uStops, palette);
+        gl.uniform1i(u.uStopCount, s.stops.length);
+        gl.uniform1f(u.uAmplitude, s.amplitude);
+        gl.uniform1f(u.uBlend, s.blend);
+        gl.uniform1f(u.uHeight, s.height);
+        gl.uniform1f(u.uScale, s.scale);
+        gl.uniform1f(u.uGlow, s.glow);
+        gl.uniform1f(u.uBrightness, s.brightness);
+        gl.uniform1i(u.uLayers, s.layers);
+        gl.uniform1f(u.uFlip, s.flip);
+        gl.uniform3f(u.uPointer, state.px, state.py, state.reach);
+        gl.uniform1f(u.uReveal, 1 - Math.pow(1 - reveal, 3));
+        gl.uniform1f(u.uOpacity, s.opacity);
+        gl.uniform1f(u.uLightMode, s.lightMode ? 1 : 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      } catch {
+        disposed = true;
+      }
     };
 
     const frame = now => {
       raf = 0;
-      if (!visible || document.hidden) return;
+      if (disposed || !visible || document.hidden) return;
       const s = settingsRef.current;
       const dt = last ? clamp((now - last) / 1000, 0.0005, 0.05) : 1 / 60;
       last = now;
@@ -397,10 +405,11 @@ export default function Aurora({
     };
 
     const wake = () => {
-      if (!raf && visible && !document.hidden) raf = requestAnimationFrame(frame);
+      if (!disposed && !raf && visible && !document.hidden) raf = requestAnimationFrame(frame);
     };
 
     const resize = () => {
+      if (disposed) return;
       const s = settingsRef.current;
       const width = Math.max(1, container.clientWidth);
       const height = Math.max(1, container.clientHeight);
@@ -427,14 +436,21 @@ export default function Aurora({
     wake();
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(raf);
       resizeObserver.disconnect();
       intersection.disconnect();
       canvas.removeEventListener('webglcontextlost', handleContextLost);
       canvas.removeEventListener('webglcontextrestored', handleContextRestored);
-      gl.deleteProgram(program.program);
-      gl.deleteBuffer(buffer);
-      gl.deleteVertexArray(vao);
+      try {
+        if (!gl.isContextLost()) {
+          gl.deleteProgram(program.program);
+          gl.deleteBuffer(buffer);
+          gl.deleteVertexArray(vao);
+        }
+      } catch {
+        // Safe cleanup when WebGL context is already released
+      }
     };
   }, []);
 

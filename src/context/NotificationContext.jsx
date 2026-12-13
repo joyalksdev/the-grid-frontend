@@ -96,6 +96,7 @@ export const NotificationProvider = ({ children }) => {
   }, [deferredInstallPrompt]);
 
   const requestPermission = useCallback(async () => {
+    if (!isAuthenticated) return "denied";
     const result = await requestBrowserNotificationPermission();
     setPermissionStatus(result);
 
@@ -115,7 +116,7 @@ export const NotificationProvider = ({ children }) => {
       notify.error("Notifications are blocked in your device/browser settings");
     }
     return result;
-  }, []);
+  }, [isAuthenticated]);
 
   const fetchNotifications = useCallback(async () => {
     if (!isAuthenticated) return;
@@ -185,17 +186,10 @@ export const NotificationProvider = ({ children }) => {
         return [item, ...prev];
       });
 
-      // Play chime, show toast, and trigger foreground notification if app is open
+      // Play chime and show in-app toast (OS notification is handled exclusively by background Web Push when app is unfocused)
       if (!isReadByMe) {
         playNotificationSound();
         notify.success(item.title);
-        if (document.visibilityState === "visible") {
-          sendBrowserNotification(item.title, {
-            body: item.message || "New floor update on The Grid.",
-            tag: `notif-${item._id}`,
-            url: item.actionUrl || "/",
-          });
-        }
       }
 
       // Queue for bottom-left notification modal if important/critical or modal popup

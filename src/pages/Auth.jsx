@@ -1,6 +1,5 @@
 // src/pages/Auth.jsx
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -17,9 +16,11 @@ import {
   CheckCircle 
 } from '@phosphor-icons/react';
 import { useAuth } from '../context/AuthContext';
+import { useBranding } from '../context/BrandingContext';
 import { authService } from '../services/authService';
 import { notify } from '../utils/toastController';
 import Aurora from '../components/Aurora';
+import SeasonalCardDecor from '../components/common/SeasonalCardDecor';
 
 const loginSchema = z.object({
   identifier: z.string().min(3, 'Username or Email is required'),
@@ -49,8 +50,8 @@ export default function Auth({ onLoginSuccess }) {
   const [loading, setLoading] = useState(false);
   const [sentEmail, setSentEmail] = useState('');
 
-  const navigate = useNavigate();
   const { login } = useAuth();
+  const { logoUrl, appName } = useBranding();
   const reduceMotion = useReducedMotion();
 
   // Login Form Hook
@@ -79,11 +80,9 @@ export default function Auth({ onLoginSuccess }) {
       await login(data.identifier, data.password);
       notify.success('Signed in successfully!');
       if (onLoginSuccess) onLoginSuccess();
-      navigate('/', { replace: true });
     } catch (err) {
-      notify.error(err.response?.data?.error || err.message || 'Sign in failed');
-    } finally {
       setLoading(false);
+      notify.error(err.response?.data?.error || err.message || 'Sign in failed');
     }
   };
 
@@ -133,8 +132,8 @@ export default function Auth({ onLoginSuccess }) {
       >
         <div className="mb-6 flex justify-center">
           <img
-            src="/logo.png"
-            alt="The Grid"
+            src={logoUrl || "/logo.png"}
+            alt={appName || "The Grid"}
             width={80}
             height={80}
             fetchPriority="high"
@@ -144,8 +143,9 @@ export default function Auth({ onLoginSuccess }) {
 
         <motion.div 
           layout
-          className="rounded-2xl border border-border-divider/40 bg-card-panel/10 backdrop-blur-xl p-6 sm:p-8 shadow-2xl"
+          className="relative rounded-2xl border border-border-divider/40 bg-card-panel/10 backdrop-blur-xl p-6 sm:p-8 shadow-2xl"
         >
+          <SeasonalCardDecor />
           <AnimatePresence mode="wait" initial={false}>
             {/* VIEW 1: LOGIN */}
             {view === 'login' && (

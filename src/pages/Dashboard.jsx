@@ -6,11 +6,13 @@ import ScreenCard from "../components/ui/ScreenCard";
 import StartSessionModal from "../components/ui/StartSessionModal";
 import CheckoutModal from "../components/ui/CheckoutModal";
 import ExtendModal from "../components/ui/ExtendModal";
+import ConfirmModal from "../components/ui/ConfirmModal";
 import StaffFloorWidgets from "../components/dashboard/StaffFloorWidgets";
 import Loader from "../components/ui/Loader";
 import { useTimers } from "../context/TimerContext";
 import { useSocket } from "../context/SocketContext";
 import { useAuth } from "../context/AuthContext";
+import { formatINR } from "../utils/format";
 import { ArrowClockwise, SlidersHorizontal } from "@phosphor-icons/react";
 
 const FILTERS = [
@@ -58,6 +60,8 @@ export default function Dashboard() {
     screens,
     startSession,
     extendSession,
+    recordEarlyPayment,
+    cancelSession,
     checkoutSession,
     fetchScreens,
     loading,
@@ -117,6 +121,7 @@ export default function Dashboard() {
 
   const [selectedScreenId, setSelectedScreenId] = useState(null);
   const [activeModal, setActiveModal] = useState(null);
+  const [modalKey, setModalKey] = useState(0);
 
   const [params, setParams] = useSearchParams();
   const raw = params.get("filter");
@@ -138,6 +143,7 @@ export default function Dashboard() {
 
   const openModal = (type) => (screenId) => {
     setSelectedScreenId(screenId);
+    setModalKey((k) => k + 1);
     setActiveModal(type);
   };
 
@@ -147,7 +153,24 @@ export default function Dashboard() {
   };
 
   const handleStartSubmit = async (sessionData) => {
-    await startSession(sessionData);
+    const { openEarlyPayment, ...startPayload } = sessionData;
+    await startSession(startPayload);
+    if (openEarlyPayment) {
+      setModalKey((k) => k + 1);
+      setActiveModal("early_payment");
+      return;
+    }
+    closeModal();
+  };
+
+  const handleEarlyPaymentSubmit = async (paymentData) => {
+    await recordEarlyPayment(paymentData);
+    closeModal();
+  };
+
+  const handleCancelConfirm = async () => {
+    if (selectedScreenId === null || selectedScreenId === undefined) return;
+    await cancelSession(selectedScreenId, "Started by mistake");
     closeModal();
   };
 
@@ -172,11 +195,14 @@ export default function Dashboard() {
       : s.status !== "occupied"
   );
 
-  // Automatically close checkout/extend modals if the selected station is no longer occupied
+  // Automatically close occupied-only modals if the selected station is no longer occupied
   const isCheckoutOpen =
-    activeModal === "checkout" && selectedScreen?.status === "occupied";
+    (activeModal === "checkout" || activeModal === "early_payment") &&
+    selectedScreen?.status === "occupied";
   const isExtendOpen =
     activeModal === "extend" && selectedScreen?.status === "occupied";
+  const isCancelOpen =
+    activeModal === "cancel" && selectedScreen?.status === "occupied";
   const isStartOpen =
     activeModal === "start" && selectedScreen?.status !== "occupied";
 
@@ -418,6 +444,8 @@ export default function Dashboard() {
               onStartSession={openModal("start")}
               onCheckoutPrompt={openModal("checkout")}
               onExtendPrompt={openModal("extend")}
+              onEarlyPaymentPrompt={openModal("early_payment")}
+              onCancelPrompt={openModal("cancel")}
             />
           ))}
         </div>
@@ -432,13 +460,20 @@ export default function Dashboard() {
         isOpen={isStartOpen}
         onClose={closeModal}
         onSubmit={handleStartSubmit}
+        modalKey={modalKey}
       />
 
       <CheckoutModal
         screen={selectedScreen}
         isOpen={isCheckoutOpen}
         onClose={closeModal}
-        onConfirm={handleCheckoutSubmit}
+        mode={activeModal === "early_payment" ? "early_payment" : "checkout"}
+        onConfirm={
+          activeModal === "early_payment"
+            ? handleEarlyPaymentSubmit
+            : handleCheckoutSubmit
+        }
+        modalKey={modalKey}
       />
 
       <ExtendModal
@@ -446,6 +481,22 @@ export default function Dashboard() {
         isOpen={isExtendOpen}
         onClose={closeModal}
         onConfirm={handleExtendSubmit}
+        modalKey={modalKey}
+      />
+
+      <ConfirmModal
+        isOpen={isCancelOpen}
+        onClose={closeModal}
+        onConfirm={handleCancelConfirm}
+        danger
+        title="Cancel & Undo Session?"
+        message={
+          selectedScreen?.activeSession?.isPrepaid
+            ? `Undo ${selectedScreen?.activeSession?.player || "Guest"}'s session on ${selectedScreen?.name}? Note: ${formatINR(selectedScreen.activeSession.paidAmount)} early payment was recorded — refund if needed. No revenue log will be created.`
+            : `Undo ${selectedScreen?.activeSession?.player || "Guest"}'s session on ${selectedScreen?.name}? The station will immediately return to Available without logging revenue.`
+        }
+        confirmText="Cancel Session"
+        cancelText="Keep Running"
       />
     </div>
   );
