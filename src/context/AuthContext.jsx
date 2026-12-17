@@ -16,10 +16,13 @@ export const AuthProvider = ({ children }) => {
       try {
         const data = await authService.getMe();
         setUser(data.user);
-      } catch {
+      } catch (err) {
         setUser(null); // Cookie is missing, invalid, or expired
-        // Revoke any lingering PushManager subscription on unauthenticated devices
-        unsubscribeBackgroundPush(false).catch(() => {});
+        // Only revoke PushManager when auth is explicitly rejected (401/403), never on transient offline blips
+        const status = err?.response?.status;
+        if (status === 401 || status === 403) {
+          unsubscribeBackgroundPush(false).catch(() => {});
+        }
       } finally {
         setLoading(false);
       }

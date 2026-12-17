@@ -67,12 +67,32 @@ export const NotificationProvider = ({ children }) => {
     };
   }, []);
 
-  // Automatically sync background Web Push subscription when logged in and permission is granted
+  // Automatically sync background Web Push subscription when logged in, permission is granted, or app returns to foreground
   useEffect(() => {
     if (!isAuthenticated) return;
-    if (permissionStatus === "granted") {
-      syncBackgroundPushSubscription().catch(() => {});
-    }
+
+    const syncIfGranted = () => {
+      const currentPerm = getBrowserNotificationPermission();
+      setPermissionStatus(currentPerm);
+      if (currentPerm === "granted") {
+        syncBackgroundPushSubscription().catch(() => {});
+      }
+    };
+
+    syncIfGranted();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        syncIfGranted();
+      }
+    };
+
+    window.addEventListener("focus", syncIfGranted);
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      window.removeEventListener("focus", syncIfGranted);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, [isAuthenticated, permissionStatus]);
 
   const openInstallGuide = useCallback(() => setIsInstallGuideOpen(true), []);
@@ -106,17 +126,44 @@ export const NotificationProvider = ({ children }) => {
     }
 
     if (result === "granted") {
-      await syncBackgroundPushSubscription();
-      notify.success("Background push alerts enabled");
-      sendBrowserNotification("The Grid · Background Alerts Active", {
-        body: "You will now receive booking and session alerts even when the app is closed.",
-        tag: "grid-permission-granted",
-      });
+      const synced = await syncBackgroundPushSubscription();
+      if (synced) {
+        notify.success("Background push alerts enabled");
+        sendBrowserNotification("The Grid · Background Alerts Active", {
+          body: "You will now receive booking and session alerts even when the app is closed.",
+          tag: "grid-permission-granted",
+        });
+      } else {
+        notify.error("Permission granted, but device push registration failed. Try reloading.");
+      }
     } else if (result === "denied") {
       notify.error("Notifications are blocked in your device/browser settings");
     }
     return result;
   }, [isAuthenticated]);
+
+  const sendTestPush = useCallback(async () => {
+    if (!isAuthenticated) return;
+    if (permissionStatus !== "granted") {
+      await requestPermission();
+      return;
+    }
+    const synced = await syncBackgroundPushSubscription();
+    if (!synced) {
+      notify.error("Could not register this device for push notifications.");
+      return;
+    }
+    try {
+      const res = await notificationService.sendTestPush();
+      if (res?.sent > 0) {
+        notify.success("Test push dispatched to your device");
+      } else {
+        notify.error("No active push subscription found on server.");
+      }
+    } catch {
+      notify.error("Failed to send test push notification");
+    }
+  }, [isAuthenticated, permissionStatus, requestPermission]);
 
   const fetchNotifications = useCallback(async () => {
     if (!isAuthenticated) return;
@@ -316,6 +363,7 @@ export const NotificationProvider = ({ children }) => {
         modalQueueCount,
         permissionStatus,
         requestPermission,
+        sendTestPush,
         isIOS,
         isStandalone,
         canInstallNative: Boolean(deferredInstallPrompt),

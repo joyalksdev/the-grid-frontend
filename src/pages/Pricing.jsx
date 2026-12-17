@@ -5,6 +5,7 @@ import {
   Calculator,
   ArrowsOutSimple,
   WarningOctagon,
+  FilePdf,
 } from "@phosphor-icons/react";
 import { usePricing } from "../context/PricingContext";
 import { formatINR } from "../utils/format";
@@ -13,6 +14,7 @@ import PriceCalculator, {
   formatMinutes,
 } from "../components/ui/PriceCalculator";
 import CustomerRatesPreview from "../components/pricing/CustomerRatesPreview";
+import ExportPdfModal from "../components/pricing/ExportPdfModal";
 import Loader from "../components/ui/Loader";
 
 const MODE_META = {
@@ -47,6 +49,7 @@ export default function Pricing() {
   const [calcMode, setCalcMode] = useState("Single");
   const [calcType, setCalcType] = useState("sessions");
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
 
   const modeKeys = Object.keys(matrix || {});
 
@@ -73,14 +76,25 @@ export default function Pricing() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setPreviewOpen(true)}
-          className="inline-flex h-9.5 w-fit cursor-pointer items-center gap-2 rounded-xl bg-white px-3.5 font-mono text-xs font-bold text-[#05070E] shadow-sm transition-colors hover:bg-white/90 active:scale-[0.98]"
-        >
-          <ArrowsOutSimple size={14} weight="bold" aria-hidden="true" />
-          <span>Customer Display</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setExportModalOpen(true)}
+            className="inline-flex h-9.5 cursor-pointer items-center gap-2 rounded-xl border border-white/[0.1] bg-[#0b0e17] px-3.5 font-mono text-xs font-semibold text-main transition-colors hover:border-primary-cyan/45 hover:text-primary-cyan active:scale-[0.98]"
+          >
+            <FilePdf size={15} weight="duotone" className="text-primary-cyan" />
+            <span>Export PDF</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPreviewOpen(true)}
+            className="inline-flex h-9.5 w-fit cursor-pointer items-center gap-2 rounded-xl bg-white px-3.5 font-mono text-xs font-bold text-[#05070E] shadow-sm transition-colors hover:bg-white/90 active:scale-[0.98]"
+          >
+            <ArrowsOutSimple size={14} weight="bold" aria-hidden="true" />
+            <span>Customer Display</span>
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:items-start">
@@ -308,6 +322,13 @@ export default function Pricing() {
       <CustomerRatesPreview
         isOpen={previewOpen}
         onClose={() => setPreviewOpen(false)}
+        modeKeys={modeKeys}
+        getTiers={getTiers}
+      />
+
+      <ExportPdfModal
+        isOpen={exportModalOpen}
+        onClose={() => setExportModalOpen(false)}
         modeKeys={modeKeys}
         getTiers={getTiers}
       />

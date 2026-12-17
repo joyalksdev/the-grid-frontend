@@ -16,6 +16,7 @@ import { taskService } from "../../services/taskService";
 import { bookingService } from "../../services/bookingService";
 import { useSocket } from "../../context/SocketContext";
 import { notify } from "../../utils/toastController";
+import { getTodayISTDay } from "../tasks/taskTypes";
 
 function getTodayISTDateStr() {
   const ist = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
@@ -54,8 +55,18 @@ export default function StaffFloorWidgets({ prefs }) {
   const fetchTasksData = useCallback(async () => {
     const data = await taskService.getTasks();
     const list = Array.isArray(data) ? data : data?.tasks || [];
+    const todayIST = getTodayISTDay();
     return list
-      .filter((t) => t.status === "pending")
+      .filter((t) => {
+        if (t.status !== "pending") return false;
+        // Only show weekly tasks scheduled for today (IST)
+        if (t.taskType === "weekly") {
+          const assignedDay =
+            typeof t.recurringDay === "number" ? t.recurringDay : 1;
+          return assignedDay === todayIST;
+        }
+        return true;
+      })
       .sort((a, b) => {
         if (a.isOverdue && !b.isOverdue) return -1;
         if (!a.isOverdue && b.isOverdue) return 1;

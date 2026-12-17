@@ -14,6 +14,7 @@ import {
   X,
   ArrowUpRight,
   SlidersHorizontal,
+  PaperPlaneTilt,
 } from "@phosphor-icons/react";
 import { useNotifications } from "../../context/NotificationContext";
 import { useAuth } from "../../context/AuthContext";
@@ -94,6 +95,7 @@ export default function NotificationDrawer() {
     markAllAsRead,
     permissionStatus,
     requestPermission,
+    sendTestPush,
   } = useNotifications();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -198,6 +200,17 @@ export default function NotificationDrawer() {
               </div>
 
               <div className="flex items-center gap-1.5">
+                {permissionStatus === "granted" && (
+                  <button
+                    type="button"
+                    onClick={sendTestPush}
+                    title="Send a test push notification to this device"
+                    className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border-divider bg-app-bg px-2.5 text-xs font-semibold text-sub transition-colors hover:border-primary-cyan/40 hover:text-primary-cyan ${FOCUS}`}
+                  >
+                    <PaperPlaneTilt size={13} weight="bold" />
+                    <span className="hidden sm:inline">Test Push</span>
+                  </button>
+                )}
                 {unreadCount > 0 && (
                   <button
                     type="button"
@@ -222,29 +235,42 @@ export default function NotificationDrawer() {
             {/* Segmented Filter Tabs */}
             <div className="border-b border-border-divider bg-app-bg/50 px-5 py-2.5">
               {(permissionStatus === "default" ||
-                permissionStatus === "ios_install_required") && (
-                <div className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-primary-cyan/25 bg-primary-cyan/10 px-3 py-2">
+                permissionStatus === "ios_install_required" ||
+                permissionStatus === "denied") && (
+                <div
+                  className={`mb-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${
+                    permissionStatus === "denied"
+                      ? "border-occupied/30 bg-occupied/10"
+                      : "border-primary-cyan/25 bg-primary-cyan/10"
+                  }`}
+                >
                   <div className="min-w-0">
                     <p className="text-[11px] font-semibold text-main">
                       {permissionStatus === "ios_install_required"
                         ? "Install App for iOS Push"
+                        : permissionStatus === "denied"
+                        ? "Notifications Blocked"
                         : "Background Push Off"}
                     </p>
-                    <p className="truncate text-[10px] text-sub">
+                    <p className="text-[10px] leading-snug text-sub">
                       {permissionStatus === "ios_install_required"
                         ? "Add to Home Screen to get alerts when closed"
+                        : permissionStatus === "denied"
+                        ? "Allow Notifications in Chrome / Android App Settings, then reload"
                         : "Receive booking & session alerts when closed"}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={requestPermission}
-                    className={`shrink-0 cursor-pointer rounded-lg bg-white px-2.5 py-1 font-mono text-[10px] font-bold text-[#05070E] transition-all hover:bg-white/90 ${FOCUS}`}
-                  >
-                    {permissionStatus === "ios_install_required"
-                      ? "Install Guide"
-                      : "Enable"}
-                  </button>
+                  {permissionStatus !== "denied" && (
+                    <button
+                      type="button"
+                      onClick={requestPermission}
+                      className={`shrink-0 cursor-pointer rounded-lg bg-white px-2.5 py-1 font-mono text-[10px] font-bold text-[#05070E] transition-all hover:bg-white/90 ${FOCUS}`}
+                    >
+                      {permissionStatus === "ios_install_required"
+                        ? "Install Guide"
+                        : "Enable"}
+                    </button>
+                  )}
                 </div>
               )}
               <div className="grid grid-cols-4 gap-1 rounded-lg border border-border-divider bg-card-panel p-1">

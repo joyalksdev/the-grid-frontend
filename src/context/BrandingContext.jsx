@@ -156,8 +156,8 @@ function syncDocumentBranding(brand) {
     upsertHeadLink("manifest", "/manifest.json");
   }
 
-  // 4. Document title
-  if (brand.appName) {
+  // 4. Document title (fallback when a route hasn't set a specific PageTitle)
+  if (brand.appName && !document.title.includes("|")) {
     document.title = `${brand.appName} | Console`;
   }
 }

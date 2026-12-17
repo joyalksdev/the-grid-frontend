@@ -1,6 +1,6 @@
 // src/App.jsx — Root router, role-based Admin/Operator route trees, and global provider hierarchy
 import { lazy, Suspense } from "react";
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { BrandingProvider } from "./context/BrandingContext";
@@ -14,6 +14,7 @@ import ImportantNotificationModal from "./components/notifications/ImportantNoti
 import WhatsNewModal from "./components/common/WhatsNewModal";
 import SeasonalAmbientOverlay from "./components/common/SeasonalAmbientOverlay";
 import SnowmanWorkshop from "./components/common/SnowmanWorkshop";
+import PageTitle from "./components/common/PageTitle";
 import {
   ErrorBoundary,
   GlobalErrorCatcher,
@@ -69,6 +70,48 @@ const CreateBookingPage = lazyWithRetry(() => import("./pages/admin/CreateBookin
 const NotificationsPage = lazyWithRetry(() => import("./pages/admin/NotificationsPage"));
 const DeveloperToolsPage = lazyWithRetry(() => import("./pages/admin/DeveloperToolsPage"));
 const BrandingSettingsPage = lazyWithRetry(() => import("./pages/admin/BrandingSettingsPage"));
+const RateCardPoster = lazyWithRetry(() => import("./pages/RateCardPoster"));
+
+function RouteTitleManager() {
+  const { pathname } = useLocation();
+  const { user } = useAuth();
+  const isAdminOrOwner = ["admin", "owner"].includes(user?.role);
+
+  const TITLE_MAP = {
+    "/auth": "Sign In",
+    "/onboard": "Onboarding",
+    "/reset-password": "Reset Password",
+    "/screens": "Stations",
+    "/booking": "Bookings",
+    "/booking/new": "New Booking",
+    "/logs": "Session Logs",
+    "/logs/revenue": "Daily Report",
+    "/games": "Games Catalog",
+    "/hardware": "Hardware",
+    "/notifications": "Notifications",
+    "/devtools": "Developer Tools",
+    "/settings/users": "Team Members",
+    "/settings/requests": "Invites & Access",
+    "/settings/branding": "Theme & Branding",
+    "/pricing/poster": "Rate Card Poster",
+    "/profile": "Account Settings",
+  };
+
+  let pageTitle = TITLE_MAP[pathname];
+  if (!pageTitle) {
+    if (pathname === "/") {
+      pageTitle = isAdminOrOwner ? "Overview" : "Stations";
+    } else if (pathname === "/pricing") {
+      pageTitle = isAdminOrOwner ? "Pricing Matrix" : "Rates & Calculator";
+    } else if (pathname === "/tasks") {
+      pageTitle = isAdminOrOwner ? "Task Manager" : "Floor Tasks";
+    } else {
+      pageTitle = "Console";
+    }
+  }
+
+  return <PageTitle title={pageTitle} />;
+}
 
 function FullScreenLoader() {
   return (
@@ -109,6 +152,14 @@ function MainAppRoutes() {
   if (isAdminOrOwner) {
     return (
       <Routes>
+        <Route
+          path="/pricing/poster"
+          element={
+            <Suspense fallback={<FullScreenLoader />}>
+              <RateCardPoster />
+            </Suspense>
+          }
+        />
         <Route element={<AdminLayout />}>
           <Route
             index
@@ -285,6 +336,14 @@ function MainAppRoutes() {
 
   return (
     <Routes>
+      <Route
+        path="/pricing/poster"
+        element={
+          <Suspense fallback={<FullScreenLoader />}>
+            <RateCardPoster />
+          </Suspense>
+        }
+      />
       <Route element={<RootLayout />}>
         <Route
           index
@@ -407,6 +466,7 @@ export default function App() {
       <AuthProvider>
         <SnowmanWorkshop />
         <Router>
+        <RouteTitleManager />
         <Routes>
           <Route path="/auth" element={<AuthenticatedAuthRoute />} />
           <Route

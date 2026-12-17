@@ -5,7 +5,7 @@
 
 /* global __APP_VERSION__, __BUILD_TIME__ */
 export const APP_VERSION =
-  typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "3.6.0";
+  typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "3.7.0";
 
 export const APP_VERSION_LABEL = `v${APP_VERSION}`;
 
@@ -28,9 +28,46 @@ export function openWhatsNewModal() {
  */
 export const RELEASES = [
   {
+    version: "3.7.0",
+    date: "Dec 17, 2026",
+    badge: "Latest Release",
+    headline: "Rate Card PDF & A4 Poster, Android Push Fix & Floor Task Filtering",
+    summary:
+      "The Grid Console v3.7.0 launches Share/Download Rate Card PDFs and a printable A4 Rate Card Poster, fixes Android Web Push delivery with 1-tap Test Push diagnostics, adds per-route page titles, and filters Floor Tasks by today's scheduled weekday.",
+    highlights: [
+      {
+        type: "new",
+        icon: "sparkles",
+        title: "Rate Card PDF Export & Printable A4 Poster",
+        description:
+          "Export clean customer-ready Rate Card PDFs to share or download, or open the new A4 Rate Card Poster (/pricing/poster) with Dark and Light print themes.",
+      },
+      {
+        type: "fixed",
+        icon: "push",
+        title: "Android Web Push Delivery & 1-Tap Test Push",
+        description:
+          "Fixed service worker notification suppression and raster icon handling for Android Chrome/PWA, added automatic push re-sync on focus, and added a Test Push button in the Notification Drawer.",
+      },
+      {
+        type: "fixed",
+        icon: "wrench",
+        title: "Floor Tasks Day Filtering & Brand Logo Padding",
+        description:
+          "Filtered weekly tasks in the Stations Floor Tasks widget to only show tasks scheduled for today (IST), and balanced logo container padding across the Theme Studio and A4 Poster.",
+      },
+      {
+        type: "improved",
+        icon: "sync",
+        title: "Per-Route Page Titles & Clean Metadata",
+        description:
+          "Added dynamic page titles for every route and cleaned up manifest and branding metadata.",
+      },
+    ],
+  },
+  {
     version: "3.6.0",
     date: "Dec 13, 2026",
-    badge: "Latest Release",
     headline: "Early Payments, Undo Sessions, Theme Studio & Push Hardening",
     summary:
       "The Grid Console v3.6.0 fixes modal resets during live sync, adds Early Payment with quick discounts and Cancel/Undo session controls, launches the Admin Theme & Branding Studio (with interactive Christmas Snow & Snowman Workshop), and hardens Web Push & anti-bot security.",

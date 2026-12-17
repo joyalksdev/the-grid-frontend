@@ -48,4 +48,9 @@ export const notificationService = {
     });
     return response.data;
   },
+
+  sendTestPush: async () => {
+    const response = await API.post("/notifications/test-push");
+    return response.data;
+  },
 };

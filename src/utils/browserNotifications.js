@@ -66,16 +66,38 @@ export async function syncBackgroundPushSubscription() {
   }
 
   try {
-    const registration = await navigator.serviceWorker.ready;
+    // Ensure sw.js is registered even if sync runs before window load completed
+    let registration = await navigator.serviceWorker.getRegistration();
+    if (!registration) {
+      registration = await navigator.serviceWorker.register("/sw.js");
+    }
+    registration = await navigator.serviceWorker.ready;
+
     const publicKey = await notificationService.getPushPublicKey();
     if (!publicKey) return false;
 
+    const applicationServerKey = urlBase64ToUint8Array(publicKey);
     let subscription = await registration.pushManager.getSubscription();
+
     if (!subscription) {
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(publicKey),
-      });
+      try {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey,
+        });
+      } catch (subErr) {
+        // Recover automatically if an old subscription with a different VAPID key is stuck on Android Chrome
+        const staleSub = await registration.pushManager.getSubscription();
+        if (staleSub) {
+          await staleSub.unsubscribe().catch(() => {});
+          subscription = await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey,
+          });
+        } else {
+          throw subErr;
+        }
+      }
     }
 
     const subJson = subscription.toJSON();
@@ -145,17 +167,21 @@ export async function sendBrowserNotification(
   if (!isBrowserNotificationSupported()) return false;
   if (window.Notification.permission !== "granted") return false;
 
-  const cachedIcon =
+  const rawIcon =
     (typeof window !== "undefined" &&
       window.__GRID_BRANDING__?.logoUrl) ||
     "/logo.png";
+  const cachedIcon =
+    /\.svg(\?|$)/i.test(rawIcon) || rawIcon.startsWith("data:image/svg")
+      ? "/logo.png"
+      : rawIcon;
 
   const options = {
     body,
     icon: cachedIcon,
     badge: cachedIcon,
     tag,
-    renotify: false,
+    renotify: true,
     data: { url },
   };
 

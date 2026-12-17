@@ -1,5 +1,5 @@
 // public/sw.js — The Grid PWA Service Worker & Background Web Push Handler
-const CACHE_NAME = "the-grid-shell-v3";
+const CACHE_NAME = "the-grid-shell-v4";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -35,8 +35,16 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
-// Background Web Push listener — wakes up iOS (16.4+ Home Screen App) & Android when app is closed/backgrounded.
-// Suppresses redundant OS banner when an app window is already visibly focused (in-app toast/chime handles it).
+function toSafeNotificationIcon(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== "string") return "/logo.png";
+  // Android NotificationManager does not support SVG or inline SVG data URIs
+  if (/\.svg(\?|$)/i.test(rawUrl) || rawUrl.startsWith("data:image/svg")) {
+    return "/logo.png";
+  }
+  return rawUrl;
+}
+
+// Background Web Push listener — ALWAYS calls showNotification() to comply with Android/iOS userVisibleOnly: true
 self.addEventListener("push", (event) => {
   let payload = {
     title: "The Grid — Console Alert",
@@ -56,12 +64,15 @@ self.addEventListener("push", (event) => {
     }
   }
 
+  const safeIcon = toSafeNotificationIcon(payload.icon);
+  const safeBadge = toSafeNotificationIcon(payload.badge);
+
   const options = {
     body: payload.body,
-    icon: payload.icon || "/logo.png",
-    badge: payload.badge || "/logo.png",
+    icon: safeIcon,
+    badge: safeBadge,
     tag: payload.tag || `grid-${Date.now()}`,
-    renotify: false,
+    renotify: true,
     requireInteraction: payload.priority === "critical",
     vibrate: [180, 80, 180],
     data: {
@@ -70,18 +81,15 @@ self.addEventListener("push", (event) => {
   };
 
   event.waitUntil(
-    self.clients
-      .matchAll({ type: "window", includeUncontrolled: true })
-      .then((clientList) => {
-        const hasFocusedVisibleClient = clientList.some(
-          (client) =>
-            client.visibilityState === "visible" && client.focused === true
-        );
-        if (hasFocusedVisibleClient) {
-          return;
-        }
-        return self.registration.showNotification(payload.title, options);
-      })
+    self.registration
+      .showNotification(payload.title, options)
+      .catch(() =>
+        self.registration.showNotification(payload.title, {
+          ...options,
+          icon: "/logo.png",
+          badge: "/logo.png",
+        })
+      )
   );
 });
 

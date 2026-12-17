@@ -5,6 +5,7 @@ import {
   Lock,
   FloppyDisk,
   ArrowsCounterClockwise,
+  FilePdf,
 } from "@phosphor-icons/react";
 import { useAuth } from "../../context/AuthContext";
 import { usePricing } from "../../context/PricingContext";
@@ -13,13 +14,15 @@ import { notify } from "../../utils/toastController";
 import Loader from "../../components/ui/Loader";
 import ConfirmModal from "../../components/ui/ConfirmModal";
 import Tooltip from "../../components/ui/Tooltip";
+import ExportPdfModal from "../../components/pricing/ExportPdfModal";
 
 const FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan";
 
 export default function PricingManagerPage() {
   const { user } = useAuth();
-  const { matrix, loading, fetchPricing } = usePricing();
+  const { matrix, loading, fetchPricing, getTiers } = usePricing();
+  const [exportModalOpen, setExportModalOpen] = useState(false);
 
   const canEdit = useMemo(() => {
     if (!user) return false;
@@ -157,6 +160,15 @@ export default function PricingManagerPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setExportModalOpen(true)}
+            className={`flex h-8.5 cursor-pointer items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#0b0e17] px-3 font-mono text-xs font-semibold text-main transition-colors hover:border-primary-cyan/40 hover:text-primary-cyan ${FOCUS}`}
+          >
+            <FilePdf size={14} weight="duotone" className="text-primary-cyan" />
+            <span>Export PDF</span>
+          </button>
+
           {canEdit ? (
             <>
               <button
@@ -422,6 +434,13 @@ export default function PricingManagerPage() {
         message="Reset all session durations and rate matrix configurations to default standard values?"
         confirmText="Reset"
         danger={true}
+      />
+
+      <ExportPdfModal
+        isOpen={exportModalOpen}
+        onClose={() => setExportModalOpen(false)}
+        modeKeys={modeKeys}
+        getTiers={getTiers}
       />
     </div>
   );

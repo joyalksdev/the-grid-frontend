@@ -366,8 +366,8 @@ export default function BrandingSettingsPage() {
   const renderHomeIconTile = (src, roundedClass, sizeClass = "size-13") => (
     <div
       style={isNoAppBg ? undefined : { backgroundColor: effectiveIconBg }}
-      className={`grid ${sizeClass} place-items-center overflow-hidden ${roundedClass} border border-white/[0.14] shadow-lg ${
-        isNoAppBg ? "p-0" : "p-2"
+      className={`flex ${sizeClass} items-center justify-center overflow-hidden ${roundedClass} border border-white/[0.14] shadow-lg ${
+        isNoAppBg ? "p-0" : "p-3"
       }`}
     >
       <img
@@ -376,7 +376,7 @@ export default function BrandingSettingsPage() {
         className={
           isNoAppBg
             ? "size-full object-cover"
-            : "size-full object-contain"
+            : "max-h-full max-w-full object-contain"
         }
       />
     </div>
