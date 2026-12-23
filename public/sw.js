@@ -1,5 +1,5 @@
 // public/sw.js — The Grid PWA Service Worker & Background Web Push Handler
-const CACHE_NAME = "the-grid-shell-v4";
+const CACHE_NAME = "the-grid-shell-v5";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -26,10 +26,27 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (
     url.pathname.startsWith("/api/") ||
-    url.pathname.startsWith("/socket.io/")
+    url.pathname.startsWith("/socket.io/") ||
+    url.pathname === "/manifest.webmanifest" ||
+    url.pathname === "/manifest.json" ||
+    url.pathname === "/apple-touch-icon.png"
   ) {
     return;
   }
+  if (event.request.mode === "navigate" || url.pathname === "/index.html") {
+    event.respondWith(
+      fetch(event.request, { cache: "no-store" }).catch(() =>
+        caches.match(event.request)
+      )
+    );
+    return;
+  }
+
+  // Never serve cached HTML fallback for JS/CSS assets (prevents Safari text/html MIME crash on stale hashes)
+  if (url.pathname.startsWith("/assets/")) {
+    return;
+  }
+
   event.respondWith(
     fetch(event.request).catch(() => caches.match(event.request))
   );

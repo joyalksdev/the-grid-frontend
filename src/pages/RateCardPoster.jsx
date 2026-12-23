@@ -1,4 +1,4 @@
-// src/pages/RateCardPoster.jsx — Bold Swiss-editorial A4 Print & PDF Rate Poster (zero AI fluff)
+// src/pages/RateCardPoster.jsx - Bold Swiss-editorial A4 Print & PDF Rate Poster
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Moon, Printer, Sun } from "@phosphor-icons/react";
@@ -29,9 +29,11 @@ const MODE_LABELS = {
 
 export default function RateCardPoster() {
   const navigate = useNavigate();
-  const { matrix, getTiers, loading } = usePricing();
+  const { matrix, getTiers, getActiveOffers, calculateSessionPricing, loading } =
+    usePricing();
   const { appName, logoUrl } = useBranding();
   const [paperTone, setPaperTone] = useState("dark"); // "dark" | "light"
+  const activeOffers = getActiveOffers();
 
   const isLight = paperTone === "light";
   const modeKeys = Object.keys(matrix || {});
@@ -189,6 +191,37 @@ export default function RateCardPoster() {
                 <span className={textMuted}>Walk-Ins &amp; Bookings</span>
               </div>
             </div>
+
+            {activeOffers.length > 0 && (
+              <div
+                className={`mt-4 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 font-mono text-[10px] ${
+                  isLight
+                    ? "border-neutral-900 bg-neutral-900 text-white"
+                    : "border-available/35 bg-available/10 text-available"
+                }`}
+              >
+                <span className="font-black uppercase tracking-wider">Offers:</span>
+                {activeOffers.map((o) => {
+                  const rewardParts = [];
+                  if (o.discountType === "flat" && o.discountValue > 0)
+                    rewardParts.push(`₹${o.discountValue} OFF`);
+                  if (o.discountType === "percentage" && o.discountValue > 0)
+                    rewardParts.push(`${o.discountValue}% OFF`);
+                  if (Number(o.bonusMinutes) > 0)
+                    rewardParts.push(`+${o.bonusMinutes}m FREE`);
+                  return (
+                    <span
+                      key={o._id}
+                      className={`rounded px-1.5 py-0.5 font-bold ${
+                        isLight ? "bg-white/15 text-white" : "bg-[#06080F] text-main"
+                      }`}
+                    >
+                      {o.title}: {rewardParts.join(" + ")}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
           </header>
 
           {/* 2. Asymmetrical Editorial Price Grid */}
@@ -243,32 +276,58 @@ export default function RateCardPoster() {
                         {/* Sessions Price Grid */}
                         {sessions.length > 0 && (
                           <div className="mt-3 grid grid-cols-3 gap-2.5">
-                            {sessions.map((t) => (
-                              <div
-                                key={t.minutes}
-                                className={`rounded-xl border px-3 py-2.5 ${
-                                  isLight
-                                    ? "border-neutral-200 bg-white"
-                                    : "border-white/[0.08] bg-[#0B0E17]"
-                                }`}
-                              >
-                                <p className={`font-mono text-[10px] font-semibold uppercase ${textMuted}`}>
-                                  {formatMinutes(t.minutes)}
-                                </p>
-                                <p
-                                  className={`mt-0.5 font-mono text-xl font-extrabold tracking-tight tabular-nums ${
-                                    isLight ? "text-[#090B10]" : "text-available"
+                            {sessions.map((t) => {
+                              const evalRes = calculateSessionPricing(modeKey, t.minutes, false);
+                              const displayPrice = evalRes.hasDiscount
+                                ? evalRes.finalPrice
+                                : t.price;
+                              return (
+                                <div
+                                  key={t.minutes}
+                                  className={`rounded-xl border px-3 py-2.5 ${
+                                    isLight
+                                      ? "border-neutral-200 bg-white"
+                                      : "border-white/[0.08] bg-[#0B0E17]"
                                   }`}
                                 >
-                                  {formatINR(t.price)}
-                                </p>
-                                {playerCount > 1 && (
-                                  <p className={`font-mono text-[9px] tabular-nums ${textMuted}`}>
-                                    {formatINR(Math.round(t.price / playerCount))} / player
-                                  </p>
-                                )}
-                              </div>
-                            ))}
+                                  <div className="flex items-center justify-between gap-1">
+                                    <p className={`font-mono text-[10px] font-semibold uppercase ${textMuted}`}>
+                                      {formatMinutes(t.minutes)}
+                                    </p>
+                                    {evalRes.hasBonusTime && (
+                                      <span
+                                        className={`rounded px-1 py-0.5 font-mono text-[8px] font-black ${
+                                          isLight
+                                            ? "bg-neutral-900 text-white"
+                                            : "bg-primary-cyan/20 text-primary-cyan"
+                                        }`}
+                                      >
+                                        +{evalRes.bonusMinutes}m
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="mt-0.5 flex items-baseline gap-1.5 font-mono tabular-nums">
+                                    {evalRes.hasDiscount && (
+                                      <span className={`text-[11px] line-through ${textMuted}`}>
+                                        {formatINR(t.price)}
+                                      </span>
+                                    )}
+                                    <span
+                                      className={`text-xl font-extrabold tracking-tight ${
+                                        isLight ? "text-[#090B10]" : "text-available"
+                                      }`}
+                                    >
+                                      {formatINR(displayPrice)}
+                                    </span>
+                                  </div>
+                                  {playerCount > 1 && (
+                                    <p className={`font-mono text-[9px] tabular-nums ${textMuted}`}>
+                                      {formatINR(Math.round(displayPrice / playerCount))} / player
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            })}
                           </div>
                         )}
 

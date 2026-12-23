@@ -6,6 +6,7 @@ import {
   ArrowsOutSimple,
   WarningOctagon,
   FilePdf,
+  Tag,
 } from "@phosphor-icons/react";
 import { usePricing } from "../context/PricingContext";
 import { formatINR } from "../utils/format";
@@ -45,13 +46,15 @@ const GROUPS = [
 ];
 
 export default function Pricing() {
-  const { matrix, getTiers, loading } = usePricing();
+  const { matrix, getTiers, getActiveOffers, calculateSessionPricing, loading } =
+    usePricing();
   const [calcMode, setCalcMode] = useState("Single");
   const [calcType, setCalcType] = useState("sessions");
   const [previewOpen, setPreviewOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
 
   const modeKeys = Object.keys(matrix || {});
+  const activeOffers = getActiveOffers();
 
   if (loading) {
     return (
@@ -96,6 +99,41 @@ export default function Pricing() {
           </button>
         </div>
       </div>
+
+      {/* Active Lounge Offers Banner (only rendered when live offers exist) */}
+      {activeOffers.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-available/25 bg-available/[0.05] px-4 py-3">
+          <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-available">
+            <Tag size={13} weight="fill" />
+            Live Offers
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {activeOffers.map((offer) => (
+              <span
+                key={offer._id}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.09] bg-[#0b0e17] px-2.5 py-1 text-xs"
+              >
+                <strong className="font-semibold text-main">{offer.title}</strong>
+                {offer.discountType === "flat" && offer.discountValue > 0 && (
+                  <span className="font-mono text-[10px] font-bold text-available">
+                    -₹{offer.discountValue}
+                  </span>
+                )}
+                {offer.discountType === "percentage" && offer.discountValue > 0 && (
+                  <span className="font-mono text-[10px] font-bold text-available">
+                    {offer.discountValue}% OFF
+                  </span>
+                )}
+                {Number(offer.bonusMinutes) > 0 && (
+                  <span className="font-mono text-[10px] font-bold text-primary-cyan">
+                    +{offer.bonusMinutes}m free
+                  </span>
+                )}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:items-start">
         {/* Rate Cards Grid */}
@@ -173,32 +211,52 @@ export default function Pricing() {
                           {label}
                         </h3>
                         <ul className="divide-y divide-white/[0.05]">
-                          {tiers.map((t) => (
-                            <li
-                              key={t.minutes}
-                              className="flex items-center justify-between gap-3 py-2 text-xs first:pt-1 last:pb-0"
-                            >
-                              <span className="font-medium text-main/90">
-                                {formatMinutes(t.minutes)}
-                              </span>
-                              <span className="text-right font-mono tabular-nums">
-                                <span
-                                  className={`font-bold ${
-                                    meta.isGta6
-                                      ? "text-fuchsia-300"
-                                      : "text-available"
-                                  }`}
-                                >
-                                  {formatINR(t.price)}
+                          {tiers.map((t) => {
+                            const evalRes = calculateSessionPricing(
+                              modeKey,
+                              t.minutes,
+                              isExtension
+                            );
+                            const displayPrice = evalRes.hasDiscount
+                              ? evalRes.finalPrice
+                              : t.price;
+                            return (
+                              <li
+                                key={t.minutes}
+                                className="flex items-center justify-between gap-3 py-2 text-xs first:pt-1 last:pb-0"
+                              >
+                                <span className="flex items-center gap-1.5 font-medium text-main/90">
+                                  <span>{formatMinutes(t.minutes)}</span>
+                                  {evalRes.hasBonusTime && (
+                                    <span className="rounded bg-primary-cyan/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-primary-cyan">
+                                      +{evalRes.bonusMinutes}m free
+                                    </span>
+                                  )}
                                 </span>
-                                {meta.players > 1 && (
-                                  <span className="ml-1.5 text-[10px] text-sub">
-                                    {formatINR(Math.round(t.price / meta.players))}/p
+                                <span className="text-right font-mono tabular-nums">
+                                  {evalRes.hasDiscount && (
+                                    <span className="mr-1.5 text-[11px] text-sub/60 line-through">
+                                      {formatINR(t.price)}
+                                    </span>
+                                  )}
+                                  <span
+                                    className={`font-bold ${
+                                      meta.isGta6
+                                        ? "text-fuchsia-300"
+                                        : "text-available"
+                                    }`}
+                                  >
+                                    {formatINR(displayPrice)}
                                   </span>
-                                )}
-                              </span>
-                            </li>
-                          ))}
+                                  {meta.players > 1 && (
+                                    <span className="ml-1.5 text-[10px] text-sub">
+                                      {formatINR(Math.round(displayPrice / meta.players))}/p
+                                    </span>
+                                  )}
+                                </span>
+                              </li>
+                            );
+                          })}
                         </ul>
                       </div>
                     );

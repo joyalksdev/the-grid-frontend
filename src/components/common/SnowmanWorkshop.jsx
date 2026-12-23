@@ -1,4 +1,4 @@
-// src/components/common/SnowmanWorkshop.jsx — Alive, draggable snowmen that greet the user by name + sleek side-click Snowman Builder drawer
+// src/components/common/SnowmanWorkshop.jsx - Alive, draggable snowmen that greet the user by name + sleek side-click Snowman Builder drawer
 import { useState, useEffect, useRef, useId } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -471,7 +471,7 @@ function DraggableSnowman({
       <motion.div
         role="button"
         tabIndex={0}
-        aria-label={`${snowman.name} — tap to say hi or drag anywhere`}
+        aria-label={`${snowman.name} - tap to say hi or drag anywhere`}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}

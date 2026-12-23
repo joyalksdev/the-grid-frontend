@@ -1,4 +1,4 @@
-// src/components/layout/Footer.jsx — Dark footer with realistic snowfall-only top snowbank (swipe sideways to plow & clear snow!)
+// src/components/layout/Footer.jsx - Dark footer with realistic snowfall-only top snowbank (swipe sideways to plow & clear snow!)
 import { useEffect, useRef } from "react";
 import { GitCommit } from "@phosphor-icons/react";
 import { useReducedMotion } from "framer-motion";
@@ -91,7 +91,7 @@ function InteractiveFooterSnowbank() {
       if (!h) return;
       tick += 1;
 
-      // Gentle settling only (NO artificial timer growth — strictly grows from falling snow!)
+      // Gentle settling only (NO artificial timer growth - strictly grows from falling snow!)
       if (!reduceMotion && document.visibilityState === "visible" && tick % 4 === 0) {
         for (let i = 1; i < FOOTER_BINS - 1; i += 1) {
           // Only smooth adjacent snow piles that have meaningful height so cleared gaps stay clear!

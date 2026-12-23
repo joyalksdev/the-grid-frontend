@@ -1,6 +1,7 @@
 // src/components/hardware/RegisterHardwareModal.jsx
-import React, { useState } from "react";
+import { useState } from "react";
 import Modal from "../ui/Modal";
+import Select from "../ui/Select";
 
 export default function RegisterHardwareModal({ isOpen, onClose, onRegister }) {
   const [formData, setFormData] = useState({
@@ -59,17 +60,17 @@ export default function RegisterHardwareModal({ isOpen, onClose, onRegister }) {
             <label className="block font-mono text-[11px] font-bold uppercase tracking-wider text-sub mb-1">
               Category
             </label>
-            <select
+            <Select
               value={formData.category}
-              onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-              className="w-full h-11 rounded-xl border border-border-divider bg-app-bg px-3.5 text-main focus:border-primary-cyan focus:outline-none focus:ring-1 focus:ring-primary-cyan"
-            >
-              <option value="Console">Console</option>
-              <option value="PC Setup">PC Setup</option>
-              <option value="Audio">Audio / IEM</option>
-              <option value="Display">Display</option>
-              <option value="Peripheral">Peripheral / Controller</option>
-            </select>
+              onChange={(val) => setFormData({ ...formData, category: val })}
+              options={[
+                { value: "Console", label: "Console" },
+                { value: "PC Setup", label: "PC Setup" },
+                { value: "Audio", label: "Audio / IEM" },
+                { value: "Display", label: "Display" },
+                { value: "Peripheral", label: "Peripheral / Controller" },
+              ]}
+            />
           </div>
 
           <div>

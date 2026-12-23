@@ -1,4 +1,4 @@
-// src/App.jsx — Root router, role-based Admin/Operator route trees, and global provider hierarchy
+// src/App.jsx - Root router, role-based Admin/Operator route trees, and global provider hierarchy
 import { lazy, Suspense } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
@@ -19,29 +19,21 @@ import {
   ErrorBoundary,
   GlobalErrorCatcher,
 } from "./components/common/ErrorBoundary";
+import {
+  isStaleChunkError,
+  triggerChunkRecoveryReload,
+} from "./utils/chunkRecovery";
 
 import RootLayout from "./components/layout/RootLayout";
 import AdminLayout from "./components/layout/AdminLayout";
 import Loader from "./components/ui/Loader";
 
-// Auto-recover cleanly if a lazy route chunk hash became stale after a fresh deploy
+// Auto-recover cleanly if a lazy route chunk hash became stale after a fresh deploy (Chrome + iOS Safari)
 function lazyWithRetry(importer) {
   return lazy(() =>
     importer().catch((err) => {
-      const msg = String(err?.message || "");
-      const isChunkError =
-        err?.name === "ChunkLoadError" ||
-        /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(
-          msg
-        );
-      if (isChunkError && typeof window !== "undefined") {
-        const key = "grid_chunk_reload_ts";
-        const lastReload = Number(sessionStorage.getItem(key) || 0);
-        if (Date.now() - lastReload > 15000) {
-          sessionStorage.setItem(key, String(Date.now()));
-          window.location.reload();
-          return new Promise(() => {});
-        }
+      if (isStaleChunkError(err) && triggerChunkRecoveryReload()) {
+        return new Promise(() => {});
       }
       throw err;
     })
@@ -357,6 +349,7 @@ function MainAppRoutes() {
             </Suspense>
           }
         />
+        <Route path="/screens" element={<Navigate to="/" replace />} />
         <Route
           path="/logs"
           element={
@@ -381,7 +374,7 @@ function MainAppRoutes() {
           path="/booking"
           element={
             <Suspense fallback={<PageFallback />}>
-              <BookingsPage />
+              <BookingsPage isStaff />
             </Suspense>
           }
         />

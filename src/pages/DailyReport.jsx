@@ -288,7 +288,7 @@ export default function DailyReport() {
             Top Console
           </span>
           <p className="mt-1 truncate font-mono text-base font-bold text-main">
-            {busiestStation?.key || "—"}
+            {busiestStation?.key || "-"}
           </p>
           <p className="mt-0.5 font-mono text-[10px] text-sub">
             {busiestStation ? `${busiestStation.count} sessions` : "No activity"}

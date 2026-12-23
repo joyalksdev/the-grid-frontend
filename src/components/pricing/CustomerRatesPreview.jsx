@@ -9,7 +9,9 @@ import {
   Info,
   WarningOctagon,
   Users,
+  Tag,
 } from "@phosphor-icons/react";
+import { usePricing } from "../../context/PricingContext";
 import { formatINR } from "../../utils/format";
 import { formatMinutes } from "../ui/PriceCalculator";
 
@@ -63,6 +65,8 @@ export default function CustomerRatesPreview({
   modeKeys,
   getTiers,
 }) {
+  const { getActiveOffers, calculateSessionPricing } = usePricing();
+  const activeOffers = getActiveOffers();
   const reduceMotion = useReducedMotion();
   const [viewFilter, setViewFilter] = useState("both"); // "both" | "sessions" | "extensions"
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -231,6 +235,44 @@ export default function CustomerRatesPreview({
               </span>
             </div>
 
+            {/* Customer-Facing Active Offers Strip */}
+            {activeOffers.length > 0 && (
+              <div className="mb-6 flex flex-wrap items-center gap-2.5 rounded-2xl border border-available/30 bg-available/[0.07] px-4 py-3">
+                <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-available">
+                  <Tag size={15} weight="fill" />
+                  Special Offers
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {activeOffers.map((offer) => (
+                    <span
+                      key={offer._id}
+                      className="inline-flex items-center gap-2 rounded-xl border border-white/[0.1] bg-[#0b0e17] px-3 py-1.5 text-xs"
+                    >
+                      <strong className="font-bold text-main">{offer.title}</strong>
+                      {offer.subtitle && (
+                        <span className="text-sub">{offer.subtitle}</span>
+                      )}
+                      {offer.discountType === "flat" && offer.discountValue > 0 && (
+                        <span className="rounded bg-available/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-available">
+                          ₹{offer.discountValue} OFF
+                        </span>
+                      )}
+                      {offer.discountType === "percentage" && offer.discountValue > 0 && (
+                        <span className="rounded bg-available/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-available">
+                          {offer.discountValue}% OFF
+                        </span>
+                      )}
+                      {Number(offer.bonusMinutes) > 0 && (
+                        <span className="rounded bg-primary-cyan/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary-cyan">
+                          +{offer.bonusMinutes}m FREE
+                        </span>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
               {modeKeys.map((modeKey) => {
                 const info = CUSTOMER_MODE_COPY[modeKey] || {
@@ -295,32 +337,54 @@ export default function CustomerRatesPreview({
                               {label}
                             </h3>
                             <ul className="divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/[0.07] bg-[#070910]">
-                              {tiers.map((t) => (
-                                <li
-                                  key={t.minutes}
-                                  className="flex items-center justify-between gap-4 px-4 py-3"
-                                >
-                                  <span className="text-sm font-semibold text-main">
-                                    {formatMinutes(t.minutes)}
-                                  </span>
-                                  <div className="text-right font-mono tabular-nums">
-                                    <span
-                                      className={`text-lg font-bold ${
-                                        info.isGta6
-                                          ? "text-fuchsia-300"
-                                          : "text-available"
-                                      }`}
-                                    >
-                                      {formatINR(t.price)}
+                              {tiers.map((t) => {
+                                const evalRes = calculateSessionPricing(
+                                  modeKey,
+                                  t.minutes,
+                                  isExtension
+                                );
+                                const displayPrice = evalRes.hasDiscount
+                                  ? evalRes.finalPrice
+                                  : t.price;
+                                return (
+                                  <li
+                                    key={t.minutes}
+                                    className="flex items-center justify-between gap-4 px-4 py-3"
+                                  >
+                                    <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-main">
+                                      <span>{formatMinutes(t.minutes)}</span>
+                                      {evalRes.hasBonusTime && (
+                                        <span className="rounded-md bg-primary-cyan/15 px-2 py-0.5 font-mono text-[10px] font-bold text-primary-cyan">
+                                          +{evalRes.bonusMinutes}m FREE
+                                        </span>
+                                      )}
                                     </span>
-                                    {info.players > 1 && (
-                                      <p className="text-[11px] text-sub">
-                                        {formatINR(Math.round(t.price / info.players))} / player
-                                      </p>
-                                    )}
-                                  </div>
-                                </li>
-                              ))}
+                                    <div className="text-right font-mono tabular-nums">
+                                      <div className="flex items-baseline justify-end gap-2">
+                                        {evalRes.hasDiscount && (
+                                          <span className="text-xs text-sub/60 line-through">
+                                            {formatINR(t.price)}
+                                          </span>
+                                        )}
+                                        <span
+                                          className={`text-lg font-bold ${
+                                            info.isGta6
+                                              ? "text-fuchsia-300"
+                                              : "text-available"
+                                          }`}
+                                        >
+                                          {formatINR(displayPrice)}
+                                        </span>
+                                      </div>
+                                      {info.players > 1 && (
+                                        <p className="text-[11px] text-sub">
+                                          {formatINR(Math.round(displayPrice / info.players))} / player
+                                        </p>
+                                      )}
+                                    </div>
+                                  </li>
+                                );
+                              })}
                             </ul>
                           </div>
                         );

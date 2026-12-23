@@ -1,10 +1,10 @@
-# Frontend Architecture — The Grid Console
+# Frontend Architecture - The Grid Console
 
 This guide explains how the React console is organized, how live updates stay synchronized across desktop and mobile PWAs, and where to make changes safely.
 
 ## 1. Provider Tree & Initialization Order (`src/App.jsx`)
 
-The provider order is **intentional** — inner providers depend on outer ones:
+The provider order is **intentional** - inner providers depend on outer ones:
 
 ```text
 AuthProvider                  <- Restores cookie session via GET /api/auth/me
@@ -80,7 +80,7 @@ Clicking the refresh control in the Navbar/Sidebar calls `triggerGlobalRefresh()
 ## 7. Reusable UI Primitives (`src/components/ui/`)
 
 Before building new modals or controls, reuse the existing primitives:
-- `Sheet.jsx` — slide-over drawer/form sheet (exports shared `INPUT_CLASS`, `PRIMARY_BTN`, `FOCUS` styles)
-- `Modal.jsx` & `ConfirmModal.jsx` — centered dialogs and destructive confirmations
+- `Sheet.jsx` - slide-over drawer/form sheet (exports shared `INPUT_CLASS`, `PRIMARY_BTN`, `FOCUS` styles)
+- `Modal.jsx` & `ConfirmModal.jsx` - centered dialogs and destructive confirmations
 - `Dropdown.jsx`, `Tooltip.jsx`, `Loader.jsx` (spinner + dashboard/table/card/form skeletons), `ImageDropzone.jsx`
-- `utils/toastController.jsx` (`notify.success`, `notify.error`, etc.) — deduplicated toast wrapper around `react-hot-toast`
+- `utils/toastController.jsx` (`notify.success`, `notify.error`, etc.) - deduplicated toast wrapper around `react-hot-toast`

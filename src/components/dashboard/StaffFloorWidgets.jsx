@@ -5,7 +5,9 @@ import {
   CheckCircle,
   CalendarBlank,
   ArrowRight,
+  ArrowsLeftRight,
   Clock,
+  Play,
   WarningCircle,
   Tag,
   Receipt,
@@ -17,6 +19,12 @@ import { bookingService } from "../../services/bookingService";
 import { useSocket } from "../../context/SocketContext";
 import { notify } from "../../utils/toastController";
 import { getTodayISTDay } from "../tasks/taskTypes";
+import {
+  bookingMatchesScreen,
+  formatBookingRef,
+  isBookingExpired,
+  normalizeBookingMode,
+} from "../../utils/bookingSlots";
 
 function getTodayISTDateStr() {
   const ist = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
@@ -40,7 +48,13 @@ const BOOKING_STATUS_STYLE = {
   pending: "border-warning/30 bg-warning/10 text-warning",
 };
 
-export default function StaffFloorWidgets({ prefs }) {
+export default function StaffFloorWidgets({
+  prefs,
+  screens = [],
+  checkingInBookingId = null,
+  onCheckInBooking,
+  onReassignBooking,
+}) {
   const { socket } = useSocket();
   const [tasks, setTasks] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -333,35 +347,94 @@ export default function StaffFloorWidgets({ prefs }) {
                 </div>
               ) : (
                 <ul className="divide-y divide-white/[0.05]">
-                  {bookings.slice(0, 5).map((b) => (
-                    <li
-                      key={b._id}
-                      className="flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-white/[0.02]"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-semibold text-main">
-                          {b.customerName || "Walk-in Player"}
-                        </p>
-                        <p className="mt-0.5 flex items-center gap-1.5 font-mono text-[10px] text-sub">
-                          <Clock size={11} className="shrink-0" />
-                          <span className="tabular-nums">{format12h(b.startTime)}</span>
-                          <span className="text-white/20">/</span>
-                          <span className="truncate">
-                            {b.station || b.screen?.name || "Station"} · {b.mode || "Single"}
-                          </span>
-                        </p>
-                      </div>
+                  {bookings.slice(0, 6).map((b) => {
+                    const targetScreen = screens.find((s) => bookingMatchesScreen(b, s));
+                    const isScreenBusy = targetScreen?.status === "occupied";
+                    const refCode = formatBookingRef(b);
+                    const isConfirmed = b.status === "confirmed";
+                    const isExpired = isBookingExpired(b);
+                    const isCheckedIn = b.status === "checked_in";
 
-                      <span
-                        className={`shrink-0 rounded-md border px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider ${
-                          BOOKING_STATUS_STYLE[b.status] ||
-                          "border-white/[0.1] bg-white/[0.05] text-sub"
-                        }`}
+                    return (
+                      <li
+                        key={b._id}
+                        className="flex items-center justify-between gap-2.5 px-4 py-2.5 transition-colors hover:bg-white/[0.02]"
                       >
-                        {b.status === "checked_in" ? "In Floor" : b.status}
-                      </span>
-                    </li>
-                  ))}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <p className="truncate text-xs font-semibold text-main">
+                              {b.customerName || "Booked Player"}
+                            </p>
+                            {refCode && (
+                              <span className="shrink-0 font-mono text-[9px] text-sub">
+                                {refCode}
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 flex items-center gap-1.5 font-mono text-[10px] text-sub">
+                            <Clock size={11} className="shrink-0" />
+                            <span className="tabular-nums">{format12h(b.startTime)}</span>
+                            <span className="text-white/20">/</span>
+                            <span className="truncate">
+                              {b.station || b.screen?.name || "Station"} ·{" "}
+                              {normalizeBookingMode(b.mode)} {b.duration}m
+                            </span>
+                          </p>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {isConfirmed && isExpired ? (
+                            <Link
+                              to={`/booking?highlight=${b._id}`}
+                              title="Slot ended - open Bookings to Log Played or Reschedule"
+                              className="inline-flex h-7 items-center rounded-lg border border-amber-400/35 bg-amber-400/10 px-2 font-mono text-[10px] font-bold text-amber-300 transition-colors hover:bg-amber-400/20"
+                            >
+                              Slot Ended
+                            </Link>
+                          ) : isConfirmed && onCheckInBooking ? (
+                            <>
+                              {isScreenBusy && onReassignBooking ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onReassignBooking(b)}
+                                  title={`${b.station} is busy - move booking to a free screen`}
+                                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-400/10 px-2 font-mono text-[10px] font-bold text-amber-300 transition-colors hover:bg-amber-400/20"
+                                >
+                                  <ArrowsLeftRight size={11} weight="bold" />
+                                  <span>Move</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={checkingInBookingId === b._id}
+                                  onClick={() => onCheckInBooking(b)}
+                                  title={`Check in & start session for ${b.customerName}`}
+                                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-primary-cyan/35 bg-primary-cyan/15 px-2.5 font-mono text-[10px] font-bold text-primary-cyan transition-colors hover:bg-primary-cyan/25 active:scale-[0.97] disabled:opacity-50"
+                                >
+                                  <Play size={10} weight="fill" />
+                                  <span>{checkingInBookingId === b._id ? "..." : "Start"}</span>
+                                </button>
+                              )}
+                            </>
+                          ) : isCheckedIn ? (
+                            <span className="inline-flex items-center gap-1 rounded-md border border-primary-cyan/35 bg-primary-cyan/12 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-primary-cyan">
+                              <span className="size-1.5 rounded-full bg-primary-cyan animate-pulse" />
+                              In Session
+                            </span>
+                          ) : (
+                            <span
+                              className={`shrink-0 rounded-md border px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider ${
+                                BOOKING_STATUS_STYLE[b.status] ||
+                                "border-white/[0.1] bg-white/[0.05] text-sub"
+                              }`}
+                            >
+                              {b.status}
+                            </span>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>

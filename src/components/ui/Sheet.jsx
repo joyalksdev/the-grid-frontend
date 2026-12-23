@@ -21,7 +21,15 @@ export const INPUT_CLASS =
 export const PRIMARY_BTN = `flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary-cyan text-xs font-bold text-[#05070E] shadow-[0_1px_0_0_rgba(255,255,255,0.25)_inset] cursor-pointer touch-manipulation transition-[filter,transform,opacity] duration-150 motion-reduce:transition-none hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS} focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0e17]`;
 
 /* Radio rendered as a tappable card. Native input = free arrow-key support. */
-export function OptionCard({ name, value, checked, onChange, variant = "default", children }) {
+export function OptionCard({
+  name,
+  value,
+  checked,
+  onChange,
+  disabled = false,
+  variant = "default",
+  children,
+}) {
   const activeStyle =
     variant === "gta6"
       ? "border-fuchsia-500 bg-fuchsia-500/15 text-main ring-1 ring-fuchsia-500/40"
@@ -29,12 +37,18 @@ export function OptionCard({ name, value, checked, onChange, variant = "default"
   const idleStyle =
     variant === "gta6"
       ? "border-fuchsia-500/30 bg-fuchsia-500/5 text-sub hover:border-fuchsia-500/60 hover:text-main"
-      : "border-border-divider bg-app-bg text-sub hover:border-sub/50 hover:text-main";
+      : "border-white/[0.09] bg-[#070910] text-sub hover:border-white/[0.22] hover:text-main";
+  const disabledStyle =
+    "cursor-not-allowed border-white/[0.05] bg-[#070910]/40 text-sub/45 opacity-55";
 
   return (
     <label
-      className={`relative flex min-h-13 cursor-pointer select-none flex-col items-center justify-center rounded-lg border px-2 py-2 text-center touch-manipulation transition-colors duration-150 motion-reduce:transition-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-cyan ${
-        checked ? activeStyle : idleStyle
+      className={`relative flex min-h-13 select-none flex-col items-center justify-center rounded-xl border px-2 py-2 text-center touch-manipulation transition-colors duration-150 motion-reduce:transition-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-cyan ${
+        disabled
+          ? disabledStyle
+          : checked
+          ? `cursor-pointer ${activeStyle}`
+          : `cursor-pointer ${idleStyle}`
       }`}
     >
       <input
@@ -42,6 +56,7 @@ export function OptionCard({ name, value, checked, onChange, variant = "default"
         name={name}
         value={value}
         checked={checked}
+        disabled={disabled}
         onChange={onChange}
         className="sr-only"
       />

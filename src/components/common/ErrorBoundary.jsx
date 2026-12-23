@@ -3,19 +3,34 @@ import React, { useEffect } from "react";
 import { WarningCircle, ArrowClockwise, House } from "@phosphor-icons/react";
 import { serviceLogService } from "../../services/serviceLogService";
 import { APP_VERSION_LABEL } from "../../config/releases";
+import {
+  isStaleChunkError,
+  triggerChunkRecoveryReload,
+} from "../../utils/chunkRecovery";
 
 /**
- * Global window.onerror and unhandledrejection listener that silently forwards
- * uncaught client exceptions to the backend ServiceLog Error Catcher.
+ * Global window.onerror, unhandledrejection, and vite:preloadError listener that silently
+ * recovers from stale-deploy chunks and forwards genuine uncaught errors to ServiceLog.
  */
 export function GlobalErrorCatcher() {
   useEffect(() => {
     let lastErrorFingerprint = "";
 
+    const handleVitePreloadError = (event) => {
+      if (triggerChunkRecoveryReload()) {
+        event?.preventDefault?.();
+      }
+    };
+
     const handleWindowError = (event) => {
       const msg = event?.message || "Uncaught window error";
       // Ignore benign ResizeObserver loop notifications
       if (/ResizeObserver loop/i.test(msg)) return;
+
+      // Auto-recover silently from stale post-deploy JS chunk MIME/fetch errors
+      if (isStaleChunkError(event?.error || msg)) {
+        if (triggerChunkRecoveryReload()) return;
+      }
 
       const fp = `${msg}:${event?.filename}:${event?.lineno}`;
       if (fp === lastErrorFingerprint) return;
@@ -47,6 +62,10 @@ export function GlobalErrorCatcher() {
         reason?.message ||
         (typeof reason === "string" ? reason : "Unhandled Promise Rejection");
 
+      if (isStaleChunkError(reason || msg)) {
+        if (triggerChunkRecoveryReload()) return;
+      }
+
       const fp = `rejection:${msg}`;
       if (fp === lastErrorFingerprint) return;
       lastErrorFingerprint = fp;
@@ -64,10 +83,12 @@ export function GlobalErrorCatcher() {
         .catch(() => {});
     };
 
+    window.addEventListener("vite:preloadError", handleVitePreloadError);
     window.addEventListener("error", handleWindowError);
     window.addEventListener("unhandledrejection", handleUnhandledRejection);
 
     return () => {
+      window.removeEventListener("vite:preloadError", handleVitePreloadError);
       window.removeEventListener("error", handleWindowError);
       window.removeEventListener(
         "unhandledrejection",
@@ -82,14 +103,25 @@ export function GlobalErrorCatcher() {
 export class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, error: null };
+    this.state = { hasError: false, error: null, isUpdatingApp: false };
   }
 
   static getDerivedStateFromError(error) {
-    return { hasError: true, error };
+    return {
+      hasError: true,
+      error,
+      isUpdatingApp: isStaleChunkError(error),
+    };
   }
 
   componentDidCatch(error, errorInfo) {
+    // If a fresh deployment invalidated a lazy JS chunk, auto-refresh silently instead of logging a UI crash
+    if (isStaleChunkError(error)) {
+      if (triggerChunkRecoveryReload()) {
+        return;
+      }
+    }
+
     serviceLogService
       .reportClientError({
         errorName: error?.name || "ReactRenderError",
@@ -106,6 +138,34 @@ export class ErrorBoundary extends React.Component {
 
   render() {
     if (this.state.hasError) {
+      if (this.state.isUpdatingApp) {
+        return (
+          <div className="flex min-h-dvh flex-col items-center justify-center bg-[#05070E] p-6 font-body text-main">
+            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-white/[0.1] bg-[#0b0e17] p-6 text-center shadow-2xl">
+              <div className="mx-auto grid size-11 place-items-center rounded-2xl border border-primary-cyan/30 bg-primary-cyan/12 text-primary-cyan">
+                <ArrowClockwise size={22} weight="bold" className="animate-spin" />
+              </div>
+              <div>
+                <h2 className="font-heading text-base font-bold text-main">
+                  Updating to the latest version
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-sub">
+                  A new update for The Grid Console was just deployed. Tap below if the page doesn&apos;t refresh automatically.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-white text-xs font-bold text-[#05070E] transition-colors hover:bg-white/90"
+              >
+                <ArrowClockwise size={14} weight="bold" />
+                Refresh App
+              </button>
+            </div>
+          </div>
+        );
+      }
+
       return (
         <div className="flex min-h-dvh flex-col items-center justify-center bg-[#05070E] p-6 font-body text-main">
           <div className="w-full max-w-md space-y-4 rounded-2xl border border-rose-500/30 bg-[#0b0e17] p-6 text-center shadow-2xl">

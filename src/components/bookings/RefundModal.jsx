@@ -1,6 +1,7 @@
 // src/components/bookings/RefundModal.jsx
 import React, { useState, useEffect, useId } from "react";
 import Modal from "../ui/Modal";
+import Select from "../ui/Select";
 import { INPUT_CLASS } from "../ui/Sheet";
 import { formatINR } from "../../utils/format";
 import { notify } from "../../utils/toastController";
@@ -198,18 +199,12 @@ export default function RefundModal({ isOpen, onClose, booking, onRefundProcesse
             <Tag size={14} className="text-primary-cyan" />
             Refund Reason
           </label>
-          <select
+          <Select
             id={reasonId}
             value={refundReason}
-            onChange={(e) => setRefundReason(e.target.value)}
-            className={`${INPUT_CLASS} cursor-pointer text-xs`}
-          >
-            {REASONS.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
+            onChange={(val) => setRefundReason(val)}
+            options={REASONS}
+          />
 
           {refundReason === "Other Reason" && (
             <input

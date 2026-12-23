@@ -7,6 +7,7 @@ import {
   Megaphone,
   WarningCircle,
   CalendarCheck,
+  LockKey,
   BellRinging,
   DeviceMobile,
   Export,
@@ -67,9 +68,10 @@ export default function ImportantNotificationModal() {
     !permissionPromptDismissed;
 
   const isCritical = activeModalNotification?.priority === "critical";
-  const isBooking = String(activeModalNotification?.type || "").startsWith(
-    "booking"
-  );
+  const notifType = String(activeModalNotification?.type || "");
+  const isBooking = notifType.startsWith("booking");
+  const isBookingLock = notifType === "booking_locked";
+  const isBookingLate = notifType === "booking_expired";
 
   const handleAcknowledge = () => {
     if (activeModalNotification?._id) {
@@ -136,6 +138,8 @@ export default function ImportantNotificationModal() {
                   >
                     {isCritical ? (
                       <WarningCircle size={14} weight="fill" />
+                    ) : isBookingLock ? (
+                      <LockKey size={14} weight="fill" />
                     ) : isBooking ? (
                       <CalendarCheck size={14} weight="fill" />
                     ) : (
@@ -145,8 +149,12 @@ export default function ImportantNotificationModal() {
                   <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-main">
                     {isCritical
                       ? "Critical Alert"
+                      : isBookingLock
+                      ? "Station Locked"
+                      : isBookingLate
+                      ? "Late Arrival"
                       : isBooking
-                      ? "Booking Lock"
+                      ? "Booking Alert"
                       : "Floor Broadcast"}
                   </span>
                   {modalQueueCount > 1 && (
@@ -186,9 +194,15 @@ export default function ImportantNotificationModal() {
                     <button
                       type="button"
                       onClick={handleOpenLink}
-                      className="inline-flex h-8 cursor-pointer items-center justify-center gap-1 rounded-xl border border-white/[0.1] bg-[#070910] px-3 font-mono text-[11px] font-semibold text-main transition-colors hover:border-white/[0.2]"
+                      className="inline-flex h-8 cursor-pointer items-center justify-center gap-1 rounded-xl border border-amber-400/30 bg-amber-400/12 px-3 font-mono text-[11px] font-bold text-amber-200 transition-colors hover:bg-amber-400/20"
                     >
-                      <span>Open</span>
+                      <span>
+                        {activeModalNotification.actionUrl === "/screens"
+                          ? "Go to Stations"
+                          : notifType === "booking_pending"
+                          ? "Review Pending"
+                          : "Open"}
+                      </span>
                       <ArrowUpRight size={12} weight="bold" />
                     </button>
                   )}
@@ -305,7 +319,7 @@ export default function ImportantNotificationModal() {
             />
             <div>
               <h3 className="font-heading text-sm font-bold text-main">
-                The Grid — Lounge Console
+                The Grid - Lounge Console
               </h3>
               <p className="mt-0.5 text-[11px] text-sub">
                 {isStandalone

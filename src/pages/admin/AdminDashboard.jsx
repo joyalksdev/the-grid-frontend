@@ -230,7 +230,7 @@ export default function AnalyticsDashboard() {
     const escapeCsv = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
 
     const rows = [
-      ["THE GRID — EXECUTIVE ANALYTICS & GTA 6 ROI REPORT"],
+      ["THE GRID - EXECUTIVE ANALYTICS & GTA 6 ROI REPORT"],
       ["Timeframe", selectedRange],
       ["Generated At", new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })],
       [],
@@ -663,7 +663,7 @@ export default function AnalyticsDashboard() {
                       Hourly Traffic
                     </h2>
                     <p className="text-xs text-sub">
-                      Session checkouts by time of day (10 AM – 11 PM)
+                      Session checkouts by time of day (10 AM - 11 PM)
                     </p>
                   </div>
                   <span className="rounded-md border border-amber-400/25 bg-amber-400/10 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-400">

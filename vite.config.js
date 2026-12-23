@@ -30,6 +30,18 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
+      '/manifest.webmanifest': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+        secure: false,
+        rewrite: () => '/api/branding/manifest.webmanifest',
+      },
+      '/apple-touch-icon.png': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+        secure: false,
+        rewrite: () => '/api/branding/apple-touch-icon.png',
+      },
     },
   },
 })

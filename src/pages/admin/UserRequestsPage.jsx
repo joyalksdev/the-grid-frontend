@@ -12,6 +12,7 @@ import { userService } from "../../services/userService";
 import { socket } from "../../services/socket";
 import { notify } from "../../utils/toastController";
 import ConfirmModal from "../../components/ui/ConfirmModal";
+import Select from "../../components/ui/Select";
 import Loader from "../../components/ui/Loader";
 
 export default function UserRequestsPage() {
@@ -274,30 +275,32 @@ export default function UserRequestsPage() {
               <label className="mb-1.5 block font-mono text-[10px] uppercase tracking-wider text-sub">
                 Target Role
               </label>
-              <select
+              <Select
+                size="sm"
                 value={selectedRole}
-                onChange={(e) => setSelectedRole(e.target.value)}
-                className="h-9.5 w-full cursor-pointer rounded-xl border border-white/[0.08] bg-[#070910] px-3 text-xs text-main focus:border-white/[0.2] focus:outline-none"
-              >
-                <option value="staff">Staff Member</option>
-                <option value="operator">Floor Operator</option>
-                <option value="admin">Administrator</option>
-              </select>
+                onChange={(val) => setSelectedRole(val)}
+                options={[
+                  { value: "staff", label: "Staff Member" },
+                  { value: "operator", label: "Floor Operator" },
+                  { value: "admin", label: "Administrator" },
+                ]}
+              />
             </div>
 
             <div>
               <label className="mb-1.5 block font-mono text-[10px] uppercase tracking-wider text-sub">
                 Expiration Window
               </label>
-              <select
+              <Select
+                size="sm"
                 value={expiryHours}
-                onChange={(e) => setExpiryHours(e.target.value)}
-                className="h-9.5 w-full cursor-pointer rounded-xl border border-white/[0.08] bg-[#070910] px-3 font-mono text-xs text-main focus:border-white/[0.2] focus:outline-none"
-              >
-                <option value="12">12 Hours</option>
-                <option value="24">24 Hours (1 Day)</option>
-                <option value="72">72 Hours (3 Days)</option>
-              </select>
+                onChange={(val) => setExpiryHours(val)}
+                options={[
+                  { value: "12", label: "12 Hours" },
+                  { value: "24", label: "24 Hours (1 Day)" },
+                  { value: "72", label: "72 Hours (3 Days)" },
+                ]}
+              />
             </div>
 
             <button

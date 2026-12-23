@@ -13,6 +13,7 @@ import {
 } from "@phosphor-icons/react";
 
 import Dropdown from "../components/ui/Dropdown";
+import Select from "../components/ui/Select";
 import Sheet from "../components/ui/Sheet";
 import ConfirmModal from "../components/ui/ConfirmModal";
 import Tooltip from "../components/ui/Tooltip";
@@ -284,27 +285,33 @@ export default function Hardware() {
             </div>
 
             <div className="flex items-center gap-2">
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className={`h-9.5 cursor-pointer rounded-xl border border-white/[0.08] bg-[#0b0e17] px-3 text-xs text-main focus:border-white/[0.2] focus:outline-none ${FOCUS}`}
-              >
-                <option value="all">All Categories</option>
-                <option value="console">Consoles</option>
-                <option value="pc setup">PC Setups</option>
-                <option value="audio">Audio / IEMs</option>
-                <option value="display">Displays</option>
-              </select>
+              <div className="w-40">
+                <Select
+                  size="sm"
+                  value={categoryFilter}
+                  onChange={(val) => setCategoryFilter(val)}
+                  options={[
+                    { value: "all", label: "All Categories" },
+                    { value: "console", label: "Consoles" },
+                    { value: "pc setup", label: "PC Setups" },
+                    { value: "audio", label: "Audio / IEMs" },
+                    { value: "display", label: "Displays" },
+                  ]}
+                />
+              </div>
 
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className={`h-9.5 cursor-pointer rounded-xl border border-white/[0.08] bg-[#0b0e17] px-3 text-xs text-main focus:border-white/[0.2] focus:outline-none ${FOCUS}`}
-              >
-                <option value="all">All Statuses</option>
-                <option value="active">Active</option>
-                <option value="maintenance">Maintenance</option>
-              </select>
+              <div className="w-36">
+                <Select
+                  size="sm"
+                  value={statusFilter}
+                  onChange={(val) => setStatusFilter(val)}
+                  options={[
+                    { value: "all", label: "All Statuses" },
+                    { value: "active", label: "Active" },
+                    { value: "maintenance", label: "Maintenance" },
+                  ]}
+                />
+              </div>
             </div>
           </div>
 
@@ -622,19 +629,17 @@ export default function Hardware() {
               <label className="mb-1.5 block text-xs font-medium text-main">
                 Category
               </label>
-              <select
+              <Select
                 value={newDevice.category}
-                onChange={(e) =>
-                  setNewDevice({ ...newDevice, category: e.target.value })
-                }
-                className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#070910] px-3.5 text-main focus:border-white/[0.2] focus:outline-none"
-              >
-                <option value="Console">Console</option>
-                <option value="PC Setup">PC Setup</option>
-                <option value="Audio">Audio / IEM</option>
-                <option value="Display">Display</option>
-                <option value="Peripheral">Peripheral / Controller</option>
-              </select>
+                onChange={(val) => setNewDevice({ ...newDevice, category: val })}
+                options={[
+                  { value: "Console", label: "Console" },
+                  { value: "PC Setup", label: "PC Setup" },
+                  { value: "Audio", label: "Audio / IEM" },
+                  { value: "Display", label: "Display" },
+                  { value: "Peripheral", label: "Peripheral / Controller" },
+                ]}
+              />
             </div>
 
             <div>

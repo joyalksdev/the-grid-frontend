@@ -1,4 +1,4 @@
-// src/pages/admin/BrandingSettingsPage.jsx — Clean Theme, Logo, Favicon & Home Screen App Icon Studio (with Full-Bleed / No App BG option)
+// src/pages/admin/BrandingSettingsPage.jsx - Clean Theme, Logo, Favicon & Home Screen App Icon Studio (with Full-Bleed / No App BG option)
 import { useState, useRef } from "react";
 import {
   ArrowCounterClockwise,
@@ -706,6 +706,13 @@ export default function BrandingSettingsPage() {
                     </span>
                   </div>
                 </div>
+
+                <p className="text-[11px] leading-relaxed text-sub">
+                  <span className="font-semibold text-main">Android:</span>{" "}
+                  Installed Chrome apps auto-refresh their Home Screen icon on the next sync (no reinstall).{" "}
+                  <span className="font-semibold text-main">iOS Safari:</span>{" "}
+                  New installs grab this icon live; Apple locks already-installed Home Screen icons until re-added.
+                </p>
               </div>
             </div>
           </div>
@@ -804,7 +811,7 @@ export default function BrandingSettingsPage() {
                 <button
                   type="button"
                   onClick={() => setIconBgDraft("none")}
-                  title="Do not add an app background color — use my icon image edge-to-edge"
+                  title="Do not add an app background color - use my icon image edge-to-edge"
                   className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 font-mono text-[10px] font-semibold transition-colors active:scale-95 ${FOCUS} ${
                     isNoAppBg
                       ? "border-primary-cyan bg-primary-cyan/15 text-primary-cyan ring-1 ring-primary-cyan/40"

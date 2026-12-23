@@ -1,5 +1,5 @@
 // @refresh reload
-// src/context/BrandingContext.jsx — Live workspace Logo, Favicon, Home Screen PWA Icon & Occasion Theme sync
+// src/context/BrandingContext.jsx - Live workspace Logo, Favicon, Home Screen PWA Icon & Occasion Theme sync
 import {
   createContext,
   useContext,
@@ -11,8 +11,6 @@ import { brandingService } from "../services/brandingService";
 import { socket } from "../services/socket";
 
 const STORAGE_KEY = "grid_branding_cache_v2";
-const API_BASE =
-  import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
 const DEFAULT_BRANDING = {
   appName: "THE GRID",
@@ -60,21 +58,26 @@ function readCachedBranding() {
   }
 }
 
-function buildSquareTouchIconUrl(rawUrl, bgHex) {
-  if (!rawUrl) return "/logo.png";
+function buildSquareTouchIconUrl(rawUrl, bgHex, versionTag) {
+  const versionSuffix = versionTag ? `?v=${encodeURIComponent(versionTag)}` : "";
+  // Always serve same-origin /apple-touch-icon.png (backend proxies rasterized 180x180 PNG)
+  // so iOS Safari never rejects cross-origin/SVG icons or serves stale /logo.png.
+  if (!rawUrl || rawUrl === DEFAULT_BRANDING.appIconUrl) {
+    return `/apple-touch-icon.png${versionSuffix}`;
+  }
   if (
     rawUrl.includes("res.cloudinary.com") &&
     rawUrl.includes("/image/upload/")
   ) {
     if (bgHex === "none") {
       const transform = "w_180,h_180,c_fill,g_auto,f_png";
-      return rawUrl.replace("/image/upload/", `/image/upload/${transform}/`);
+      return `${rawUrl.replace("/image/upload/", `/image/upload/${transform}/`)}${versionSuffix}`;
     }
     const safeHex = (bgHex || "#05070E").replace("#", "");
-    const transform = `w_148,h_148,c_fit/w_180,h_180,c_pad,b_rgb:${safeHex},f_png`;
-    return rawUrl.replace("/image/upload/", `/image/upload/${transform}/`);
+    const transform = `w_140,h_140,c_fit/w_180,h_180,c_pad,b_rgb:${safeHex},f_png`;
+    return `${rawUrl.replace("/image/upload/", `/image/upload/${transform}/`)}${versionSuffix}`;
   }
-  return rawUrl;
+  return `/apple-touch-icon.png${versionSuffix}`;
 }
 
 function upsertHeadLink(rel, href, extra = {}) {
@@ -110,7 +113,14 @@ function syncDocumentBranding(brand) {
   const faviconHref = brand.faviconUrl || DEFAULT_BRANDING.faviconUrl;
   const rawHomeIcon =
     brand.appIconUrl || brand.logoUrl || DEFAULT_BRANDING.appIconUrl;
-  const touchIconHref = buildSquareTouchIconUrl(rawHomeIcon, brand.iconBgColor);
+  const versionTag = brand.updatedAt
+    ? String(new Date(brand.updatedAt).getTime())
+    : "";
+  const touchIconHref = buildSquareTouchIconUrl(
+    rawHomeIcon,
+    brand.iconBgColor,
+    versionTag
+  );
 
   const isIco = /\.ico(\?|$)/i.test(faviconHref);
   const isSvg = /\.svg(\?|$)/i.test(faviconHref);
@@ -136,25 +146,10 @@ function syncDocumentBranding(brand) {
   upsertMetaTag("theme-color", safeThemeHex);
   upsertMetaTag("background-color", safeThemeHex);
 
-  // 3. Dynamic PWA Web Manifest for Android/Chrome Add to Home Screen
-  const isCustomManifest =
-    rawHomeIcon !== DEFAULT_BRANDING.appIconUrl ||
-    (brand.shortName && brand.shortName !== DEFAULT_BRANDING.shortName) ||
-    (brand.iconBgColor && brand.iconBgColor !== DEFAULT_BRANDING.iconBgColor);
-
-  if (isCustomManifest) {
-    const version = brand.updatedAt
-      ? new Date(brand.updatedAt).getTime()
-      : "live";
-    const dynamicManifestUrl = `${API_BASE.replace(/\/$/, "")}/branding/manifest.webmanifest?origin=${encodeURIComponent(
-      window.location.origin
-    )}&v=${version}`;
-    upsertHeadLink("manifest", dynamicManifestUrl, {
-      crossorigin: "use-credentials",
-    });
-  } else {
-    upsertHeadLink("manifest", "/manifest.json");
-  }
+  // 3. Keep <link rel="manifest"> on the stable same-origin /manifest.webmanifest URL
+  //    (served dynamically via Vercel /api/manifest -> backend /api/branding/manifest.webmanifest)
+  //    so Android Chrome WebAPK automatically updates the installed Home Screen icon without reinstall.
+  upsertHeadLink("manifest", "/manifest.webmanifest");
 
   // 4. Document title (fallback when a route hasn't set a specific PageTitle)
   if (brand.appName && !document.title.includes("|")) {

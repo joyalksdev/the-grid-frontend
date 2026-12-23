@@ -1,6 +1,7 @@
 // src/components/hardware/ResolveIssueModal.jsx
-import React, { useState } from "react";
+import { useState } from "react";
 import Modal from "../ui/Modal";
+import Select from "../ui/Select";
 
 export default function ResolveIssueModal({ isOpen, onClose, device, onResolveIssue }) {
   const [resolutionType, setResolutionType] = useState("Repaired / Cleaned");
@@ -34,16 +35,16 @@ export default function ResolveIssueModal({ isOpen, onClose, device, onResolveIs
           <label className="block font-mono text-[11px] font-bold uppercase tracking-wider text-sub mb-1">
             Service Action Taken
           </label>
-          <select
+          <Select
             value={resolutionType}
-            onChange={(e) => setResolutionType(e.target.value)}
-            className="w-full h-11 rounded-xl border border-border-divider bg-app-bg px-3.5 text-main focus:border-primary-cyan focus:outline-none focus:ring-1 focus:ring-primary-cyan"
-          >
-            <option value="Repaired / Cleaned">Repaired / Cleaned Internal Mechanism</option>
-            <option value="Replaced Cable / Part">Replaced Cable or Component</option>
-            <option value="Software Reset / Rebuilt">Software Rebuilt / Firmware Flashed</option>
-            <option value="Tested No Defect Found">Tested & No Issue Found</option>
-          </select>
+            onChange={(val) => setResolutionType(val)}
+            options={[
+              { value: "Repaired / Cleaned", label: "Repaired / Cleaned Internal Mechanism" },
+              { value: "Replaced Cable / Part", label: "Replaced Cable or Component" },
+              { value: "Software Reset / Rebuilt", label: "Software Rebuilt / Firmware Flashed" },
+              { value: "Tested No Defect Found", label: "Tested & No Issue Found" },
+            ]}
+          />
         </div>
 
         <div>

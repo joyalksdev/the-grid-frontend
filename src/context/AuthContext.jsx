@@ -1,4 +1,4 @@
-// src/context/AuthContext.jsx — Staff session state (/api/auth/me on boot, login, and presence-aware logout)
+// src/context/AuthContext.jsx - Staff session state (/api/auth/me on boot, login, and presence-aware logout)
 import { createContext, useContext, useState, useEffect } from 'react';
 import { authService } from '../services/authService';
 import { socket } from '../services/socket';

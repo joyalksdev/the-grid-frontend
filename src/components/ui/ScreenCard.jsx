@@ -3,16 +3,31 @@ import { useState, useEffect, useRef } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowCounterClockwise,
+  ArrowSquareOut,
+  ArrowsLeftRight,
   BellRinging,
+  BookmarkSimple,
   CheckCircle,
   Clock,
   DotsThreeVertical,
   GameController,
+  LockKey,
+  LockKeyOpen,
+  PencilSimple,
+  Phone,
+  Play,
   Plus,
   Receipt,
+  WarningCircle,
 } from "@phosphor-icons/react";
 import { playTimerAlertSound } from "../../utils/audioAlert";
 import { formatINR } from "../../utils/format";
+import {
+  formatBookingRef,
+  format12HourTime,
+  getBookingEndMsIST,
+  normalizeBookingMode,
+} from "../../utils/bookingSlots";
 import Dropdown from "./Dropdown";
 import SeasonalCardDecor from "../common/SeasonalCardDecor";
 import { useBranding } from "../../context/BrandingContext";
@@ -46,6 +61,8 @@ function formatTime(isoString) {
 
 const BADGE_STYLES = {
   available: "border-available/30 bg-available/10 text-available",
+  locked: "border-amber-400/45 bg-amber-400/12 text-amber-300",
+  lockedLate: "border-occupied/45 bg-occupied/15 text-occupied",
   running: "border-primary-cyan/30 bg-primary-cyan/10 text-primary-cyan",
   gta6: "border-fuchsia-500/40 bg-fuchsia-500/15 text-fuchsia-300",
   warning: "border-warning/30 bg-warning/10 text-warning",
@@ -54,6 +71,8 @@ const BADGE_STYLES = {
 
 const BADGE_LABELS = {
   available: "Available",
+  locked: "Reserved Lock",
+  lockedLate: "Late Arrival",
   running: "In Session",
   gta6: "GTA 6 Live",
   warning: "Ending Soon",
@@ -71,14 +90,26 @@ function formatModeName(mode) {
 
 export default function ScreenCard({
   screen,
+  reservationState,
+  checkingInBookingId = null,
   onStartSession,
   onCheckoutPrompt,
   onExtendPrompt,
+  onTransferPrompt,
   onEarlyPaymentPrompt,
   onCancelPrompt,
+  onCheckInBooking,
+  onEditBooking,
+  onReassignBooking,
+  onReleaseBooking,
+  onViewBooking,
 }) {
   const { name, type, status, activeSession } = screen;
   const screenIdentifier = screen.screenId || screen.id || screen._id;
+  const lockedEntry = reservationState?.lockedBooking || null;
+  const upcomingEntry = reservationState?.upcomingBooking || null;
+  const lockedBooking = lockedEntry?.booking || null;
+  const upcomingBooking = upcomingEntry?.booking || null;
 
   const reduceMotion = useReducedMotion();
   const { ambientEffect } = useBranding();
@@ -123,13 +154,25 @@ export default function ScreenCard({
     return () => clearInterval(id);
   }, [isOccupied, endTime]);
 
+  const isLocked = !isOccupied && Boolean(lockedBooking);
+  const isLockedLate = isLocked && Boolean(lockedEntry?.isLate);
+  const isLinkedBookingSession =
+    isOccupied && Boolean(activeSession?.bookingId || activeSession?.bookingCode);
+  const occupiedNextReservation = isOccupied
+    ? lockedEntry || (upcomingEntry && upcomingEntry.minsUntilStart <= 20 ? upcomingEntry : null)
+    : null;
+
   const isGta6 = isOccupied && isGta6Mode(activeSession?.mode);
   const endMs = endTime ? new Date(endTime).getTime() : 0;
   const msLeft = isOccupied ? Math.max(0, endMs - nowMs) : 0;
   const timeUp = isOccupied && msLeft === 0;
   const isWarning = isOccupied && !timeUp && msLeft <= WARNING_MS;
   const state = !isOccupied
-    ? "available"
+    ? isLockedLate
+      ? "lockedLate"
+      : isLocked
+      ? "locked"
+      : "available"
     : timeUp
     ? "timeup"
     : isWarning
@@ -155,25 +198,84 @@ export default function ScreenCard({
     ? Math.max(0, estimatedCost - (paidAmount + discountAmount))
     : 0;
 
-  const menuItems = [
-    {
-      label: isPrepaid ? "Update Early Payment" : "Payment Received",
-      icon: <Receipt size={15} weight="duotone" />,
-      onClick: () => onEarlyPaymentPrompt?.(screenIdentifier),
-    },
-    {
-      label: "Extend Session",
-      icon: <Clock size={15} weight="duotone" />,
-      onClick: () => onExtendPrompt?.(screenIdentifier),
-    },
-    { type: "divider" },
-    {
-      label: "Cancel / Undo Session",
-      icon: <ArrowCounterClockwise size={15} weight="bold" />,
-      danger: true,
-      onClick: () => onCancelPrompt?.(screenIdentifier),
-    },
-  ];
+  const menuItems = isOccupied
+    ? [
+        {
+          label: isPrepaid ? "Update Early Payment" : "Payment Received",
+          icon: <Receipt size={15} weight="duotone" />,
+          onClick: () => onEarlyPaymentPrompt?.(screenIdentifier),
+        },
+        {
+          label: "Extend Session",
+          icon: <Clock size={15} weight="duotone" />,
+          onClick: () => onExtendPrompt?.(screenIdentifier),
+        },
+        {
+          label: "Transfer to Another Screen",
+          icon: <ArrowsLeftRight size={15} weight="duotone" />,
+          onClick: () => onTransferPrompt?.(screenIdentifier),
+        },
+        ...(activeSession?.bookingId
+          ? [
+              {
+                label: "View Booking Record",
+                icon: <ArrowSquareOut size={15} weight="duotone" />,
+                onClick: () => onViewBooking?.(activeSession.bookingId),
+              },
+            ]
+          : []),
+        { type: "divider" },
+        {
+          label: isLinkedBookingSession
+            ? "Undo Check-In (Restore Booking)"
+            : "Cancel / Undo Session",
+          icon: <ArrowCounterClockwise size={15} weight="bold" />,
+          danger: true,
+          onClick: () => onCancelPrompt?.(screenIdentifier),
+        },
+      ]
+    : isLocked
+    ? [
+        {
+          label: "Reschedule / Edit Booking",
+          icon: <PencilSimple size={15} weight="duotone" />,
+          onClick: () => onEditBooking?.(lockedBooking),
+        },
+        {
+          label: "Move to Another Screen",
+          icon: <ArrowsLeftRight size={15} weight="duotone" />,
+          onClick: () => onReassignBooking?.(lockedBooking),
+        },
+        ...(lockedBooking.phoneNumber
+          ? [
+              {
+                label: `Call ${lockedBooking.customerName}`,
+                icon: <Phone size={15} weight="duotone" />,
+                onClick: () => {
+                  window.location.href = `tel:${lockedBooking.phoneNumber}`;
+                },
+              },
+            ]
+          : []),
+        {
+          label: "View in Bookings",
+          icon: <ArrowSquareOut size={15} weight="duotone" />,
+          onClick: () => onViewBooking?.(lockedBooking._id),
+        },
+        { type: "divider" },
+        {
+          label: "Start Walk-In (Override Lock)",
+          icon: <Plus size={15} weight="bold" />,
+          onClick: () => onStartSession?.(screenIdentifier),
+        },
+        {
+          label: "Release Slot / No-Show",
+          icon: <LockKeyOpen size={15} weight="bold" />,
+          danger: true,
+          onClick: () => onReleaseBooking?.(lockedBooking),
+        },
+      ]
+    : [];
 
   const timerColor = timeUp
     ? "text-occupied"
@@ -195,8 +297,10 @@ export default function ScreenCard({
           ? "bg-[#0b0e17]/72 backdrop-blur-xl"
           : "bg-[#0b0e17]"
       } ${
-        timeUp
-          ? "border-occupied/60"
+        timeUp || isLockedLate
+          ? "border-occupied/55"
+          : isLocked
+          ? "border-amber-400/35"
           : isGta6
           ? "border-fuchsia-400/40"
           : isOccupied
@@ -208,6 +312,14 @@ export default function ScreenCard({
           : "border-white/[0.08] hover:border-white/[0.16]"
       }`}
     >
+      {isLocked && (
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-5 top-0 h-[2px] rounded-b-full ${
+            isLockedLate ? "bg-occupied" : "bg-amber-400/85"
+          }`}
+        />
+      )}
       {timeUp && !reduceMotion && (
         <motion.span
           aria-hidden="true"
@@ -243,15 +355,15 @@ export default function ScreenCard({
             {BADGE_LABELS[state]}
           </span>
 
-          {isOccupied && (
+          {(isOccupied || isLocked) && (
             <Dropdown
               align="right"
               items={menuItems}
               trigger={
                 <button
                   type="button"
-                  aria-label={`Session options for ${name}`}
-                  title="Session options"
+                  aria-label={`${isLocked ? "Reservation" : "Session"} options for ${name}`}
+                  title={isLocked ? "Reservation options" : "Session options"}
                   className={`grid size-7 place-items-center rounded-lg border border-white/[0.08] bg-[#070910] text-sub transition-colors duration-150 hover:border-white/[0.2] hover:bg-white/[0.05] hover:text-main active:scale-95 touch-manipulation ${FOCUS}`}
                 >
                   <DotsThreeVertical size={16} weight="bold" aria-hidden="true" />
@@ -317,11 +429,67 @@ export default function ScreenCard({
           </div>
 
           <div className="space-y-2.5 border-t border-white/[0.07] pt-3">
+            {occupiedNextReservation && (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-amber-400/[0.08] px-3 py-1.5">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <WarningCircle
+                    size={13}
+                    weight="fill"
+                    className="shrink-0 text-amber-300"
+                  />
+                  <span className="truncate font-mono text-[10px] font-semibold text-amber-200">
+                    Next: {occupiedNextReservation.booking.customerName} ·{" "}
+                    {format12HourTime(occupiedNextReservation.booking.startTime)}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onReassignBooking?.(occupiedNextReservation.booking)}
+                  className="shrink-0 cursor-pointer rounded-md border border-amber-400/35 bg-amber-400/15 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-amber-200 transition-colors hover:bg-amber-400/25"
+                >
+                  Move
+                </button>
+              </div>
+            )}
+
+            {activeSession?.offerTitle && (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-primary-cyan/25 bg-primary-cyan/[0.06] px-3 py-1.5">
+                <span className="truncate font-mono text-[10px] font-bold text-primary-cyan">
+                  Offer: {activeSession.offerTitle}
+                </span>
+                {Number(activeSession.bonusMinutes) > 0 && (
+                  <span className="shrink-0 rounded bg-primary-cyan/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-primary-cyan">
+                    +{activeSession.bonusMinutes}m FREE
+                  </span>
+                )}
+              </div>
+            )}
+
             <dl className="grid grid-cols-2 gap-3 text-xs">
               <div className="min-w-0">
-                <dt className="text-[11px] text-sub">Player</dt>
+                <dt className="flex items-center gap-1.5 text-[11px] text-sub">
+                  <span>Player</span>
+                  {isLinkedBookingSession && (
+                    <span
+                      title={
+                        activeSession?.bookingCode
+                          ? `Booked session (${activeSession.bookingCode})`
+                          : "Booked session"
+                      }
+                      className="inline-flex items-center gap-1 rounded border border-primary-cyan/35 bg-primary-cyan/12 px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase tracking-wider text-primary-cyan"
+                    >
+                      <BookmarkSimple size={9} weight="fill" />
+                      Booked
+                    </span>
+                  )}
+                </dt>
                 <dd className="truncate font-semibold text-main">
                   {activeSession?.player}
+                  {activeSession?.bookingCode && (
+                    <span className="ml-1.5 font-mono text-[10px] font-normal text-sub">
+                      {activeSession.bookingCode}
+                    </span>
+                  )}
                 </dd>
               </div>
               <div className="min-w-0 text-right">
@@ -405,11 +573,142 @@ export default function ScreenCard({
             </dl>
           </div>
         </div>
+      ) : isLocked ? (
+        <div className="mt-3 flex flex-1 flex-col justify-between gap-3 sm:mt-4">
+          {/* Hero Slot Lock Readout: mirrors occupied timer typography for calm visual rhythm */}
+          <div>
+            <div className="flex h-4 items-center justify-between gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold ${
+                  isLockedLate ? "text-occupied" : "text-amber-300"
+                }`}
+              >
+                <LockKey size={13} weight="fill" aria-hidden="true" />
+                {isLockedLate
+                  ? `Late by ${lockedEntry.minsLate}m`
+                  : lockedEntry.minsUntilStart > 0
+                  ? `Reserved · Starts in ${lockedEntry.minsUntilStart}m`
+                  : "Reserved · Ready for Check-In"}
+              </span>
+              {formatBookingRef(lockedBooking) && (
+                <span className="font-mono text-[10px] font-semibold text-sub">
+                  {formatBookingRef(lockedBooking)}
+                </span>
+              )}
+            </div>
+
+            <p
+              className={`mt-1 font-mono text-3xl font-bold tabular-nums tracking-tight sm:text-4xl ${
+                isLockedLate ? "text-occupied" : "text-main"
+              }`}
+            >
+              {format12HourTime(lockedBooking.startTime)}
+            </p>
+          </div>
+
+          <div className="space-y-2.5 border-t border-white/[0.07] pt-3">
+            <dl className="grid grid-cols-2 gap-3 text-xs">
+              <div className="min-w-0">
+                <dt className="text-[11px] text-sub">Booked Player</dt>
+                <dd className="truncate font-semibold text-main">
+                  {lockedBooking.customerName}
+                </dd>
+              </div>
+              <div className="min-w-0 text-right">
+                <dt className="text-[11px] text-sub">Mode</dt>
+                <dd className="truncate font-mono font-medium text-main">
+                  {normalizeBookingMode(lockedBooking.mode)} · {lockedBooking.duration}m
+                </dd>
+              </div>
+            </dl>
+
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-available/25 bg-available/[0.06] px-3 py-1.5">
+              <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-mono text-[11px] font-semibold text-available">
+                <CheckCircle size={13} weight="fill" aria-hidden="true" className="shrink-0" />
+                <span className="truncate tabular-nums">
+                  Paid{" "}
+                  {formatINR(
+                    lockedBooking.totalAmount !== undefined
+                      ? lockedBooking.totalAmount
+                      : lockedBooking.estimatedCost || 0
+                  )}
+                </span>
+              </span>
+              <span className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-wider text-available">
+                Prepaid
+              </span>
+            </div>
+
+            <dl className="grid grid-cols-2 gap-3 rounded-xl border border-white/[0.07] bg-[#070910] px-3 py-2">
+              <div className="min-w-0">
+                <dt className="font-mono text-[9px] uppercase tracking-wider text-sub">
+                  Slot Start
+                </dt>
+                <dd className="mt-0.5 truncate font-mono text-xs font-semibold tabular-nums text-main">
+                  {format12HourTime(lockedBooking.startTime)}
+                </dd>
+              </div>
+              <div className="min-w-0 text-right">
+                <dt className="font-mono text-[9px] uppercase tracking-wider text-sub">
+                  Slot End
+                </dt>
+                <dd className="mt-0.5 truncate font-mono text-xs font-semibold tabular-nums text-main">
+                  {getBookingEndMsIST(lockedBooking)
+                    ? new Date(getBookingEndMsIST(lockedBooking)).toLocaleTimeString(
+                        "en-IN",
+                        {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          hour12: true,
+                          timeZone: "Asia/Kolkata",
+                        }
+                      )
+                    : "--:--"}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </div>
       ) : (
-        <div className="mt-3.5 flex flex-1 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-white/[0.08] bg-[#070910]/70 px-4 py-5 text-center">
-          <GameController size={22} weight="duotone" aria-hidden="true" className="mb-0.5 text-sub" />
-          <p className="text-xs font-semibold text-main">Ready for Session</p>
-          <p className="text-[11px] text-sub">Assign player and duration to begin</p>
+        <div className="mt-3.5 flex flex-1 flex-col justify-between gap-2.5">
+          <div className="flex flex-1 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-white/[0.08] bg-[#070910]/70 px-4 py-5 text-center">
+            <GameController size={22} weight="duotone" aria-hidden="true" className="mb-0.5 text-sub" />
+            <p className="text-xs font-semibold text-main">Ready for Session</p>
+            <p className="text-[11px] text-sub">Assign player and duration to begin</p>
+          </div>
+
+          {upcomingBooking && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] px-3 py-2">
+              <div className="min-w-0">
+                <p className="truncate font-mono text-[10px] font-bold text-amber-200">
+                  Booked Next · {upcomingBooking.customerName}
+                </p>
+                <p className="font-mono text-[10px] text-sub">
+                  {format12HourTime(upcomingBooking.startTime)} ({upcomingEntry.minsUntilStart}m) ·{" "}
+                  {normalizeBookingMode(upcomingBooking.mode)} {upcomingBooking.duration}m
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  disabled={checkingInBookingId === upcomingBooking._id}
+                  onClick={() => onCheckInBooking?.(upcomingBooking)}
+                  title={`Check in ${upcomingBooking.customerName} early`}
+                  className="cursor-pointer rounded-lg border border-primary-cyan/35 bg-primary-cyan/15 px-2 py-1 font-mono text-[10px] font-bold text-primary-cyan transition-colors hover:bg-primary-cyan/25 disabled:opacity-50"
+                >
+                  {checkingInBookingId === upcomingBooking._id ? "..." : "Start Early"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onReassignBooking?.(upcomingBooking)}
+                  title="Move booking to another screen"
+                  className="grid size-6 cursor-pointer place-items-center rounded-lg border border-white/[0.1] bg-[#070910] text-sub transition-colors hover:border-white/[0.25] hover:text-main"
+                >
+                  <ArrowsLeftRight size={11} weight="bold" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -435,6 +734,31 @@ export default function ScreenCard({
               }
             >
               {isPrepaid && extensionDue === 0 ? "End Session" : "Checkout"}
+            </button>
+          </div>
+        ) : isLocked ? (
+          <div className="grid grid-cols-[1fr_auto] gap-2">
+            <button
+              type="button"
+              disabled={checkingInBookingId === lockedBooking._id}
+              onClick={() => onCheckInBooking?.(lockedBooking)}
+              className={`${BTN_BASE} bg-white px-3 font-bold text-[#05070E] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.4)] hover:bg-white/90 disabled:opacity-60`}
+            >
+              <Play size={13} weight="fill" aria-hidden="true" />
+              <span className="truncate">
+                {checkingInBookingId === lockedBooking._id
+                  ? "Starting..."
+                  : `Start for ${lockedBooking.customerName.split(" ")[0]}`}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onEditBooking?.(lockedBooking)}
+              title="Reschedule or edit booking"
+              className={`${BTN_OUTLINE} px-3`}
+            >
+              <PencilSimple size={14} aria-hidden="true" />
+              <span className="hidden sm:inline">Edit</span>
             </button>
           </div>
         ) : (

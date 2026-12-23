@@ -1,4 +1,4 @@
-// src/components/common/PageTitle.jsx — Lightweight Helmet-style per-route <title> manager synced with live BrandingContext
+// src/components/common/PageTitle.jsx - Lightweight Helmet-style per-route <title> manager synced with live BrandingContext
 import { useEffect } from "react";
 import { useBranding } from "../../context/BrandingContext";
 

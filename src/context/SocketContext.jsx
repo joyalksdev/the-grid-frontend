@@ -1,4 +1,4 @@
-// src/context/SocketContext.jsx — Socket.IO lifecycle, live staff presence, PWA wake reconnects, and global refresh bus
+// src/context/SocketContext.jsx - Socket.IO lifecycle, live staff presence, PWA wake reconnects, and global refresh bus
 import {
   createContext,
   useContext,

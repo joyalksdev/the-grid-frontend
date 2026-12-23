@@ -1,6 +1,7 @@
 // src/components/hardware/ReportIssueModal.jsx
-import React, { useState } from "react";
+import { useState } from "react";
 import Modal from "../ui/Modal";
+import Select from "../ui/Select";
 
 export default function ReportIssueModal({ isOpen, onClose, device, onReportIssue }) {
   const [category, setCategory] = useState("Peripheral / Controller");
@@ -37,32 +38,32 @@ export default function ReportIssueModal({ isOpen, onClose, device, onReportIssu
           <label className="block font-mono text-[11px] font-bold uppercase tracking-wider text-sub mb-1">
             Issue Category
           </label>
-          <select
+          <Select
             value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="w-full h-11 rounded-xl border border-border-divider bg-app-bg px-3.5 text-main focus:border-primary-cyan focus:outline-none focus:ring-1 focus:ring-primary-cyan"
-          >
-            <option value="Peripheral / Controller">Peripheral / Controller</option>
-            <option value="Display / Visual">Display / Visual</option>
-            <option value="Power / Connectivity">Power / Connectivity</option>
-            <option value="Audio / IEM">Audio / IEM</option>
-            <option value="System / Software">System / Software</option>
-          </select>
+            onChange={(val) => setCategory(val)}
+            options={[
+              "Peripheral / Controller",
+              "Display / Visual",
+              "Power / Connectivity",
+              "Audio / IEM",
+              "System / Software",
+            ]}
+          />
         </div>
 
         <div>
           <label className="block font-mono text-[11px] font-bold uppercase tracking-wider text-sub mb-1">
             Priority Level
           </label>
-          <select
+          <Select
             value={priority}
-            onChange={(e) => setPriority(e.target.value)}
-            className="w-full h-11 rounded-xl border border-border-divider bg-app-bg px-3.5 text-main focus:border-primary-cyan focus:outline-none focus:ring-1 focus:ring-primary-cyan"
-          >
-            <option value="low">Low - Minor cosmetic/usable</option>
-            <option value="medium">Medium - Functional glitch</option>
-            <option value="high">High - Unusable / Replacement needed</option>
-          </select>
+            onChange={(val) => setPriority(val)}
+            options={[
+              { value: "low", label: "Low · Minor cosmetic/usable" },
+              { value: "medium", label: "Medium · Functional glitch" },
+              { value: "high", label: "High · Unusable / Replacement needed" },
+            ]}
+          />
         </div>
 
         <div>

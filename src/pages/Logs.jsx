@@ -482,9 +482,16 @@ export default function Logs() {
 
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-main">
-                        {log.player}
-                      </p>
+                      <div className="flex items-center gap-1.5">
+                        <p className="truncate text-sm font-semibold text-main">
+                          {log.player}
+                        </p>
+                        {(log.bookingCode || log.bookingId) && (
+                          <span className="shrink-0 rounded border border-primary-cyan/30 bg-primary-cyan/10 px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase text-primary-cyan">
+                            Booked{log.bookingCode ? ` · ${log.bookingCode}` : ""}
+                          </span>
+                        )}
+                      </div>
                       <p
                         className={`mt-0.5 truncate font-mono text-[11px] ${
                           isGta6 ? "font-semibold text-fuchsia-300" : "text-sub"
@@ -572,7 +579,14 @@ export default function Logs() {
                       </td>
                       <td className="px-4 py-3 font-mono text-sub">{dateStr}</td>
                       <td className="px-4 py-3 font-medium text-main">
-                        {log.player}
+                        <div className="flex items-center gap-1.5">
+                          <span>{log.player}</span>
+                          {(log.bookingCode || log.bookingId) && (
+                            <span className="rounded border border-primary-cyan/30 bg-primary-cyan/10 px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase text-primary-cyan">
+                              Booked{log.bookingCode ? ` · ${log.bookingCode}` : ""}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-3 font-mono">
                         <span

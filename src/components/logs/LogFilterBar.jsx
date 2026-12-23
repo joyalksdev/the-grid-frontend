@@ -5,10 +5,10 @@ import {
   X,
   Calendar,
   Funnel,
-  CaretDown,
   CalendarBlank,
 } from "@phosphor-icons/react";
 import { Segmented } from "../ui/PriceCalculator";
+import Select from "../ui/Select";
 
 const FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan";
@@ -28,8 +28,12 @@ const SCREEN_OPTIONS = [
   { value: "Screen 3", label: "Screen 3" },
 ];
 
-const COMPACT_SELECT =
-  "h-9 w-full appearance-none cursor-pointer rounded-xl border border-white/[0.08] bg-[#070910] px-3 pr-8 text-xs font-semibold text-main transition-colors duration-150 focus:outline-none focus:border-white/[0.2]";
+const PAYMENT_OPTIONS = [
+  { value: "all", label: "All Payments" },
+  { value: "Cash", label: "Cash Only" },
+  { value: "UPI", label: "UPI / GPay" },
+  { value: "Split", label: "Split Payment" },
+];
 
 const todayISO = () => new Date().toISOString().split("T")[0];
 
@@ -142,23 +146,17 @@ export default function LogFilterBar({
                   <CalendarBlank size={15} className="text-primary-cyan" />
                   Month:
                 </label>
-                <div className="relative w-full">
-                  <select
+                <div className="w-full">
+                  <Select
                     id={`mob-${monthSelectId}`}
+                    size="sm"
                     value={selectedMonth}
-                    onChange={(e) => setSelectedMonth(e.target.value)}
-                    className={`${COMPACT_SELECT} pl-3 pr-8`}
-                  >
-                    {availableMonths.map((m) => (
-                      <option key={`mob-${m.value}`} value={m.value} disabled={m.disabled}>
-                        {m.label} {m.disabled ? "(No logs)" : ""}
-                      </option>
-                    ))}
-                  </select>
-                  <CaretDown
-                    size={14}
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sub"
+                    onChange={(val) => setSelectedMonth(val)}
+                    options={availableMonths.map((m) => ({
+                      value: m.value,
+                      label: `${m.label}${m.disabled ? " (No logs)" : ""}`,
+                      disabled: Boolean(m.disabled),
+                    }))}
                   />
                 </div>
               </div>
@@ -236,40 +234,23 @@ export default function LogFilterBar({
         {/* Mobile Bottom Row */}
         <div className="flex items-center justify-between gap-2 border-t border-border-divider/60 pt-3 text-xs">
           <div className="flex items-center gap-2 w-full">
-            <div className="relative flex-1">
-              <select
+            <div className="flex-1">
+              <Select
+                size="sm"
+                ariaLabel="Filter by payment method"
                 value={paymentFilter}
-                onChange={(e) => setPaymentFilter(e.target.value)}
-                className={COMPACT_SELECT}
-              >
-                <option value="all">All Payments</option>
-                <option value="Cash">Cash Only</option>
-                <option value="UPI">UPI / GPay</option>
-                <option value="Split">Split Payment</option>
-              </select>
-              <CaretDown
-                size={13}
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sub"
+                onChange={(val) => setPaymentFilter(val)}
+                options={PAYMENT_OPTIONS}
               />
             </div>
 
-            <div className="relative flex-1">
-              <select
+            <div className="flex-1">
+              <Select
+                size="sm"
+                ariaLabel="Filter by station"
                 value={screenFilter}
-                onChange={(e) => setScreenFilter(e.target.value)}
-                className={COMPACT_SELECT}
-              >
-                {SCREEN_OPTIONS.map((opt) => (
-                  <option key={`mob-opt-${opt.value}`} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <CaretDown
-                size={13}
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sub"
+                onChange={(val) => setScreenFilter(val)}
+                options={SCREEN_OPTIONS}
               />
             </div>
           </div>
@@ -357,23 +338,17 @@ export default function LogFilterBar({
                 <div className="flex items-center gap-2 rounded-xl border border-border-divider bg-app-bg px-3 py-1.5 shadow-inner">
                   <CalendarBlank size={16} className="text-primary-cyan" />
                   <span className="font-mono text-xs font-bold uppercase tracking-wider text-sub">Month:</span>
-                  <div className="relative w-48">
-                    <select
+                  <div className="w-48">
+                    <Select
                       id={monthSelectId}
+                      size="sm"
                       value={selectedMonth}
-                      onChange={(e) => setSelectedMonth(e.target.value)}
-                      className={`${COMPACT_SELECT} h-8 pl-2.5 pr-8`}
-                    >
-                      {availableMonths.map((m) => (
-                        <option key={`desk-${m.value}`} value={m.value} disabled={m.disabled}>
-                          {m.label} {m.disabled ? "(No logs)" : ""}
-                        </option>
-                      ))}
-                    </select>
-                    <CaretDown
-                      size={13}
-                      aria-hidden="true"
-                      className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-sub"
+                      onChange={(val) => setSelectedMonth(val)}
+                      options={availableMonths.map((m) => ({
+                        value: m.value,
+                        label: `${m.label}${m.disabled ? " (No logs)" : ""}`,
+                        disabled: Boolean(m.disabled),
+                      }))}
                     />
                   </div>
                 </div>
@@ -445,43 +420,26 @@ export default function LogFilterBar({
 
             <div className="flex items-center gap-2">
               <span className="font-mono text-xs text-sub">Payment:</span>
-              <div className="relative w-36">
-                <select
+              <div className="w-36">
+                <Select
+                  size="sm"
+                  ariaLabel="Filter by payment method"
                   value={paymentFilter}
-                  onChange={(e) => setPaymentFilter(e.target.value)}
-                  className={COMPACT_SELECT}
-                >
-                  <option value="all">All Payments</option>
-                  <option value="Cash">Cash Only</option>
-                  <option value="UPI">UPI / GPay</option>
-                  <option value="Split">Split Payment</option>
-                </select>
-                <CaretDown
-                  size={13}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sub"
+                  onChange={(val) => setPaymentFilter(val)}
+                  options={PAYMENT_OPTIONS}
                 />
               </div>
             </div>
 
             <div className="flex items-center gap-2">
               <span className="font-mono text-xs text-sub">Station:</span>
-              <div className="relative w-40">
-                <select
+              <div className="w-40">
+                <Select
+                  size="sm"
+                  ariaLabel="Filter by station"
                   value={screenFilter}
-                  onChange={(e) => setScreenFilter(e.target.value)}
-                  className={COMPACT_SELECT}
-                >
-                  {SCREEN_OPTIONS.map((opt) => (
-                    <option key={`desk-opt-${opt.value}`} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <CaretDown
-                  size={13}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sub"
+                  onChange={(val) => setScreenFilter(val)}
+                  options={SCREEN_OPTIONS}
                 />
               </div>
             </div>

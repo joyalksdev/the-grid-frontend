@@ -1,5 +1,5 @@
 // @refresh reload
-// src/context/TimerContext.jsx — Live gaming station state, Socket sync, 15s self-heal poll, and 5m/0m alerts
+// src/context/TimerContext.jsx - Live gaming station state, Socket sync, 15s self-heal poll, and 5m/0m alerts
 import {
   createContext,
   useContext,
@@ -177,6 +177,23 @@ export function TimerProvider({ children }) {
         .catch(() => {});
     };
 
+    const handleSessionTransferred = (payload) => {
+      if (!payload) return;
+      const fromKey = String(payload.fromScreenId ?? "");
+      const toKey = String(payload.toScreenId ?? "");
+      if (fromKey) {
+        recentlyCancelledIds.current.add(fromKey);
+        setTimeout(() => recentlyCancelledIds.current.delete(fromKey), 4000);
+      }
+      if (toKey) {
+        recentlyCancelledIds.current.add(toKey);
+        setTimeout(() => recentlyCancelledIds.current.delete(toKey), 4000);
+      }
+      notify.success(
+        `Transferred ${payload.player || "session"}: ${payload.fromName || "Screen"} → ${payload.toName || "Screen"}`
+      );
+    };
+
     const handleSessionCancelled = (payload) => {
       if (!payload) return;
       const key = String(payload.screenId ?? "");
@@ -209,8 +226,10 @@ export function TimerProvider({ children }) {
             oldScreen.status !== "occupied" &&
             updatedScreen.status === "occupied"
           ) {
-            const player = updatedScreen.activeSession?.player || "Guest";
-            notify.success(`Session started for ${player} on ${name}`);
+            if (!recentlyCancelledIds.current.has(screenKey)) {
+              const player = updatedScreen.activeSession?.player || "Guest";
+              notify.success(`Session started for ${player} on ${name}`);
+            }
           }
           // 2. Session Checked Out / Ended (skip checkout toast if it was just cancelled)
           else if (
@@ -272,12 +291,14 @@ export function TimerProvider({ children }) {
 
     socket.on("connect", handleSocketConnect);
     socket.on("screen_session_cancelled", handleSessionCancelled);
+    socket.on("screen_session_transferred", handleSessionTransferred);
     socket.on("screen_updated", handleScreenUpdated);
     socket.on("screens_updated", handleScreensUpdated);
 
     return () => {
       socket.off("connect", handleSocketConnect);
       socket.off("screen_session_cancelled", handleSessionCancelled);
+      socket.off("screen_session_transferred", handleSessionTransferred);
       socket.off("screen_updated", handleScreenUpdated);
       socket.off("screens_updated", handleScreensUpdated);
     };
@@ -411,7 +432,7 @@ export function TimerProvider({ children }) {
       await fetchScreens(true);
       const errMsg = err.response?.data?.error || err.message || "";
       if (/no active session/i.test(errMsg)) {
-        notify.success("Station is already available — synced live status");
+        notify.success("Station is already available - synced live status");
         return null;
       }
       notify.error(errMsg || "Could not cancel session");
@@ -435,6 +456,30 @@ export function TimerProvider({ children }) {
       await fetchScreens(true);
       notify.error(
         err.response?.data?.error || err.message || "Could not extend session"
+      );
+      throw err;
+    }
+  };
+
+  const transferSession = async (sourceScreenId, targetScreenId) => {
+    try {
+      const res = await screenService.transferSession(sourceScreenId, targetScreenId);
+      if (res?.sourceScreen && res?.targetScreen) {
+        setScreens((prev) =>
+          prev.map((s) => {
+            if (isSameScreen(s, res.sourceScreen)) return res.sourceScreen;
+            if (isSameScreen(s, res.targetScreen)) return res.targetScreen;
+            return s;
+          })
+        );
+      } else {
+        await fetchScreens(true);
+      }
+      return res;
+    } catch (err) {
+      await fetchScreens(true);
+      notify.error(
+        err.response?.data?.error || err.message || "Could not transfer session"
       );
       throw err;
     }
@@ -466,7 +511,7 @@ export function TimerProvider({ children }) {
 
       if (/no active session/i.test(errMsg)) {
         notify.success(
-          "Station was already checked out on another device — synced live status"
+          "Station was already checked out on another device - synced live status"
         );
         return;
       }
@@ -486,6 +531,7 @@ export function TimerProvider({ children }) {
         fetchScreens,
         startSession,
         extendSession,
+        transferSession,
         recordEarlyPayment,
         cancelSession,
         checkoutSession,

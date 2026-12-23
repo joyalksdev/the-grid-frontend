@@ -1,4 +1,4 @@
-// src/components/pricing/ExportPdfModal.jsx — Clean Share or Download modal for Customer Rate Card PDF
+// src/components/pricing/ExportPdfModal.jsx - Clean Share or Download modal for Customer Rate Card PDF
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -11,6 +11,7 @@ import {
 } from "@phosphor-icons/react";
 import Sheet, { FOCUS } from "../ui/Sheet";
 import { useBranding } from "../../context/BrandingContext";
+import { usePricing } from "../../context/PricingContext";
 import { exportRatesAsPdf } from "../../utils/exportPricingPdf";
 import { notify } from "../../utils/toastController";
 
@@ -22,6 +23,7 @@ export default function ExportPdfModal({
 }) {
   const navigate = useNavigate();
   const { appName, logoUrl } = useBranding();
+  const { getActiveOffers, calculateSessionPricing } = usePricing();
   const [busyAction, setBusyAction] = useState(null); // "download" | "share" | null
 
   const handleAction = async (action) => {
@@ -31,6 +33,8 @@ export default function ExportPdfModal({
       const result = await exportRatesAsPdf({
         modeKeys,
         getTiers,
+        activeOffers: getActiveOffers(),
+        calculateSessionPricing,
         appName,
         logoUrl,
         action,

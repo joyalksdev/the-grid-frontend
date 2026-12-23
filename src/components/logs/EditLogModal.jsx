@@ -3,7 +3,7 @@ import { useState, useId } from "react";
 import { logService } from "../../services/logService";
 import { notify } from "../../utils/toastController";
 import Sheet, { INPUT_CLASS, PRIMARY_BTN } from "../ui/Sheet";
-import { CaretDown } from "@phosphor-icons/react";
+import Select from "../ui/Select";
 
 function formatDurationDisplay(mins) {
   const num = parseInt(mins, 10);
@@ -186,24 +186,17 @@ export default function EditLogModal({ isOpen, onClose, logData, onUpdateComplet
             <label htmlFor={paymentId} className={LABEL}>
               Payment Method
             </label>
-            <div className="relative">
-              <select
-                id={paymentId}
-                value={formData.payment}
-                onChange={set("payment")}
-                className={`${INPUT_CLASS} cursor-pointer appearance-none pr-8`}
-              >
-                <option value="Cash">Cash</option>
-                <option value="UPI">UPI</option>
-                <option value="UPI/GPay">UPI / GPay</option>
-                <option value="Card">Card</option>
-              </select>
-              <CaretDown
-                size={14}
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sub"
-              />
-            </div>
+            <Select
+              id={paymentId}
+              value={formData.payment}
+              onChange={(val) => setFormData((f) => ({ ...f, payment: val }))}
+              options={[
+                { value: "Cash", label: "Cash" },
+                { value: "UPI", label: "UPI" },
+                { value: "UPI/GPay", label: "UPI / GPay" },
+                { value: "Card", label: "Card" },
+              ]}
+            />
           </div>
         </div>
       </form>

@@ -14,6 +14,10 @@ export const bookingService = {
     const response = await api.post("/bookings", data);
     return response.data;
   },
+  updateBooking: async (id, data) => {
+    const response = await api.patch(`/bookings/${id}`, data);
+    return response.data;
+  },
   updateBookingStatus: async (id, status) => {
     const response = await api.patch(`/bookings/${id}/status`, { status });
     return response.data;
@@ -24,6 +28,22 @@ export const bookingService = {
   },
   approveBooking: async (id) => {
     const response = await api.patch(`/bookings/${id}/approve`);
+    return response.data;
+  },
+  checkInBooking: async (id, payload = {}) => {
+    const response = await api.post(`/bookings/${id}/check-in`, payload);
+    return response.data;
+  },
+  reassignBookingScreen: async (id, screenId) => {
+    const response = await api.patch(`/bookings/${id}/reassign-screen`, { screenId });
+    return response.data;
+  },
+  releaseBookingSlot: async (id, reason = "") => {
+    const response = await api.post(`/bookings/${id}/release`, { reason });
+    return response.data;
+  },
+  markBookingPlayed: async (id, payload = {}) => {
+    const response = await api.post(`/bookings/${id}/mark-played`, payload);
     return response.data;
   },
   refundBooking: async (id, refundData = {}) => {

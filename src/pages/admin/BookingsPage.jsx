@@ -25,33 +25,44 @@ import {
   CurrencyInr,
   Receipt,
   ArrowsClockwise,
+  ArrowsLeftRight,
   Check,
+  LockKeyOpen,
   MagnifyingGlass,
   DesktopTower,
-  GameController,
+  PencilSimple,
+  Play,
   X,
 } from "@phosphor-icons/react";
 import { bookingService } from "../../services/bookingService";
+import { screenService } from "../../services/screenService";
 import { useSocket } from "../../context/SocketContext";
 import { notify } from "../../utils/toastController";
 import { formatINR } from "../../utils/format";
+import {
+  getTodayISTDateStr,
+  getTomorrowISTDateStr,
+  isBookingExpired,
+} from "../../utils/bookingSlots";
 import Loader from "../../components/ui/Loader";
 import ConfirmModal from "../../components/ui/ConfirmModal";
 import Dropdown from "../../components/ui/Dropdown";
+import Select from "../../components/ui/Select";
 import RefundModal from "../../components/bookings/RefundModal";
 import ExtendBookingModal from "../../components/bookings/ExtendBookingModal";
+import ReassignScreenModal from "../../components/bookings/ReassignScreenModal";
+import EditBookingModal from "../../components/bookings/EditBookingModal";
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-cyan";
 const VIEW_MODE_STORAGE_KEY = "grid_bookings_view_mode";
 
 const TABS = [
-  { id: "active", label: "Active & Confirmed" },
-  { id: "pending_whatsapp", label: "Pending (WhatsApp)" },
-  { id: "refunded", label: "Refunded" },
-  { id: "history", label: "Audit History" },
+  { id: "active", label: "Active" },
+  { id: "pending_whatsapp", label: "Pending" },
+  { id: "history", label: "History" },
 ];
 
-const todayISO = () => new Date().toISOString().split("T")[0];
+const todayISO = () => getTodayISTDateStr();
 
 function format12HourTime(timeStr) {
   if (!timeStr) return "";
@@ -78,14 +89,25 @@ function isGta6Booking(b) {
   );
 }
 
+function formatBookingDateLabel(dateStr) {
+  if (!dateStr) return "";
+  if (dateStr === getTodayISTDateStr()) return "Today";
+  if (dateStr === getTomorrowISTDateStr()) return "Tomorrow";
+  const parsed = new Date(`${dateStr}T00:00:00+05:30`);
+  if (isNaN(parsed.getTime())) return dateStr;
+  return parsed.toLocaleDateString("en-IN", { month: "short", day: "numeric" });
+}
+
 function formatBookingMode(mode) {
   if (mode === "GTA6_Launch" || mode === "GTA6" || mode === "GTA 6") return "GTA 6";
   return mode || "Single";
 }
 
-// History View Sub-Component
+// History View Sub-Component (includes Completed, Refunded & Cancelled with clean inline filter pills)
 function HistoryView({ bookings, onUndo, onOpenRefund }) {
-  const completedList = useMemo(() => {
+  const [historyFilter, setHistoryFilter] = useState("all");
+
+  const allHistory = useMemo(() => {
     return bookings.filter(
       (b) =>
         b.status === "completed" ||
@@ -94,24 +116,56 @@ function HistoryView({ bookings, onUndo, onOpenRefund }) {
     );
   }, [bookings]);
 
-  if (completedList.length === 0) {
+  const completedList = useMemo(() => {
+    if (historyFilter === "all") return allHistory;
+    return allHistory.filter((b) => b.status === historyFilter);
+  }, [allHistory, historyFilter]);
+
+  if (allHistory.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center p-12 text-center rounded-2xl border border-dashed border-border-divider bg-card-panel/30">
-        <ClockCounterClockwise size={28} className="text-sub mb-2" />
+      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/[0.08] bg-[#0b0e17]/50 p-12 text-center">
+        <ClockCounterClockwise size={28} className="mb-2 text-sub" />
         <h3 className="text-sm font-bold text-main">No history records yet</h3>
-        <p className="text-xs text-sub mt-0.5">Completed, cancelled, or refunded sessions will appear here.</p>
+        <p className="mt-0.5 text-xs text-sub">Completed, cancelled, or refunded sessions will appear here.</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-3">
-      <div className="bg-card-panel border border-border-divider rounded-2xl overflow-hidden shadow-sm">
-        <div className="px-4 py-3 bg-app-bg/50 border-b border-border-divider flex items-center justify-between">
-          <span className="text-xs font-bold text-main uppercase tracking-wider">Session Audit Log &amp; History</span>
-          <span className="text-[10px] font-mono text-sub">{completedList.length} total records</span>
+      <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b0e17] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-[#070910] px-4 py-3">
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-main">
+              History &amp; Refunds
+            </span>
+            <span className="font-mono text-[10px] text-sub">
+              {completedList.length} records
+            </span>
+          </div>
+          <div className="flex items-center gap-1 rounded-lg border border-white/[0.07] bg-[#0b0e17] p-0.5">
+            {[
+              { id: "all", label: "All" },
+              { id: "completed", label: "Completed" },
+              { id: "refunded", label: "Refunded" },
+              { id: "cancelled", label: "Cancelled" },
+            ].map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setHistoryFilter(chip.id)}
+                className={`cursor-pointer rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold transition-colors ${
+                  historyFilter === chip.id
+                    ? "bg-white/[0.1] text-main"
+                    : "text-sub hover:text-main"
+                }`}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="divide-y divide-border-divider/50">
+        <div className="divide-y divide-white/[0.06]">
           {completedList.map((item) => {
             const isRefunded = item.status === "refunded";
             const isCancelled = item.status === "cancelled";
@@ -196,8 +250,20 @@ export default function BookingsPage({ isStaff = false }) {
   const { socket } = useSocket() || {};
 
   const [bookings, setBookings] = useState([]);
+  const [screens, setScreens] = useState([]);
   const [allBookingsForMonth, setAllBookingsForMonth] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [checkingInId, setCheckingInId] = useState(null);
+  const [loggingPlayedId, setLoggingPlayedId] = useState(null);
+  const [bookingToEdit, setBookingToEdit] = useState(null);
+  const [bookingToReassign, setBookingToReassign] = useState(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const highlightId = searchParams.get("highlight") || "";
+
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, []);
 
   // Persisted View Mode: "column" | "list" | "calendar"
   const [viewMode, setViewModeState] = useState(() => {
@@ -267,13 +333,16 @@ export default function BookingsPage({ isStaff = false }) {
 
   useEffect(() => {
     let active = true;
-    bookingService
-      .getBookings({})
-      .then((data) => {
+    Promise.all([
+      bookingService.getBookings({}),
+      screenService.getScreens().catch(() => []),
+    ])
+      .then(([data, scrData]) => {
         if (!active) return;
         const list = Array.isArray(data) ? data : [];
         setBookings(list);
         setAllBookingsForMonth(list);
+        setScreens(Array.isArray(scrData) ? scrData : []);
       })
       .catch(() => {
         if (active) notify.error("Failed to load lounge bookings");
@@ -311,15 +380,81 @@ export default function BookingsPage({ isStaff = false }) {
     const handleDeleted = () => {
       fetchBookings(true);
     };
+    const handleScreenUpdated = (updatedScreen) => {
+      if (!updatedScreen) return;
+      setScreens((prev) =>
+        prev.map((s) =>
+          String(s._id || s.screenId) === String(updatedScreen._id || updatedScreen.screenId)
+            ? updatedScreen
+            : s
+        )
+      );
+    };
     socket.on("booking_created", handleCreated);
     socket.on("booking_updated", handleUpdated);
     socket.on("booking_deleted", handleDeleted);
+    socket.on("screen_updated", handleScreenUpdated);
     return () => {
       socket.off("booking_created", handleCreated);
       socket.off("booking_updated", handleUpdated);
       socket.off("booking_deleted", handleDeleted);
+      socket.off("screen_updated", handleScreenUpdated);
     };
   }, [socket, fetchBookings]);
+
+  const handleCheckInAndStart = async (booking) => {
+    if (!booking?._id || checkingInId) return;
+    setCheckingInId(booking._id);
+    try {
+      const res = await bookingService.checkInBooking(booking._id);
+      notify.success(
+        res?.message || `Started ${booking.customerName}'s session on ${booking.station}`
+      );
+      fetchBookings(true);
+    } catch (error) {
+      const code = error?.response?.data?.code;
+      const msg = error?.response?.data?.error || "Could not start station session";
+      notify.error(msg);
+      if (code === "SCREEN_OCCUPIED") {
+        setBookingToReassign(booking);
+      }
+    } finally {
+      setCheckingInId(null);
+    }
+  };
+
+  const handleReleaseSlot = async (booking) => {
+    try {
+      const res = await bookingService.releaseBookingSlot(
+        booking._id,
+        "Released by staff from Bookings"
+      );
+      notify.success(res?.message || "Slot released");
+      fetchBookings(true);
+    } catch (error) {
+      notify.error(error?.response?.data?.error || "Failed to release slot");
+    }
+  };
+
+  const handleMarkPlayed = async (booking) => {
+    if (!booking?._id || loggingPlayedId) return;
+    setLoggingPlayedId(booking._id);
+    try {
+      const res = await bookingService.markBookingPlayed(booking._id);
+      notify.success(
+        res?.message || `Logged ${booking.customerName}'s session to Activity Logs`
+      );
+      fetchBookings(true);
+    } catch (error) {
+      notify.error(
+        error?.response?.data?.error || "Failed to log booking as played"
+      );
+    } finally {
+      setLoggingPlayedId(null);
+    }
+  };
+
+  const stationsPath = isStaff ? "/" : "/screens";
 
   const handleStatusChange = async (id, newStatus) => {
     try {
@@ -413,13 +548,9 @@ export default function BookingsPage({ isStaff = false }) {
   const filteredBookings = useMemo(() => {
     let list = bookings;
 
-    // 1. Tab filter (Completed bookings are excluded from main view and only shown in Audit History)
-    if (activeTab === "active") {
-      list = list.filter((b) => b.status === "confirmed" || b.status === "checked_in");
-    } else if (activeTab === "pending_whatsapp") {
+    // 1. Tab filter (3 crisp tabs: Active, Pending, History)
+    if (activeTab === "pending_whatsapp") {
       list = list.filter((b) => b.status === "pending");
-    } else if (activeTab === "refunded") {
-      list = list.filter((b) => b.status === "refunded");
     } else if (activeTab === "history") {
       list = list.filter(
         (b) =>
@@ -459,9 +590,24 @@ export default function BookingsPage({ isStaff = false }) {
     return list;
   }, [bookings, activeTab, stationFilter, dateFilter, searchQuery]);
 
+  // Split Active bookings into Live/Upcoming vs Expired/Past Slots (so expired tickets NEVER show "Start Session")
+  const { upcomingActiveList, expiredActiveList } = useMemo(() => {
+    if (activeTab !== "active") {
+      return { upcomingActiveList: filteredBookings, expiredActiveList: [] };
+    }
+    const upcoming = [];
+    const expired = [];
+    filteredBookings.forEach((b) => {
+      if (isBookingExpired(b, nowMs)) expired.push(b);
+      else upcoming.push(b);
+    });
+    return { upcomingActiveList: upcoming, expiredActiveList: expired };
+  }, [filteredBookings, activeTab, nowMs]);
+
   const buildMenuItems = (b) => {
     const isPending = b.status === "pending";
     const isConfirmed = b.status === "confirmed";
+    const isExpired = isBookingExpired(b);
     const isCheckedIn = b.status === "checked_in";
     const isRefunded = b.status === "refunded";
 
@@ -505,6 +651,15 @@ export default function BookingsPage({ isStaff = false }) {
             },
           ]),
       { type: "divider" },
+      ...(isConfirmed || isPending
+        ? [
+            {
+              label: "Edit / Reschedule",
+              icon: <PencilSimple size={15} className="text-primary-cyan" />,
+              onClick: () => setBookingToEdit(b),
+            },
+          ]
+        : []),
       ...(isConfirmed || isCheckedIn
         ? [
             {
@@ -514,19 +669,48 @@ export default function BookingsPage({ isStaff = false }) {
             },
           ]
         : []),
-      ...(isConfirmed
+      ...(isConfirmed && !isExpired
         ? [
             {
-              label: "Check In Player",
-              icon: <CheckCircle size={15} className="text-emerald-400" />,
-              onClick: () => handleStatusChange(b._id, "checked_in"),
+              label: "Check In & Start Session",
+              icon: <Play size={15} weight="fill" className="text-emerald-400" />,
+              onClick: () => handleCheckInAndStart(b),
+            },
+            {
+              label: "Move to Another Screen",
+              icon: <ArrowsLeftRight size={15} className="text-amber-300" />,
+              onClick: () => setBookingToReassign(b),
+            },
+            {
+              label: "Release Slot / No-Show",
+              icon: <LockKeyOpen size={15} className="text-rose-400" />,
+              onClick: () => handleReleaseSlot(b),
+            },
+          ]
+        : []),
+      ...(isConfirmed && isExpired
+        ? [
+            {
+              label: "Mark Played & Log Revenue",
+              icon: <CheckCircle size={15} className="text-available" />,
+              onClick: () => handleMarkPlayed(b),
+            },
+            {
+              label: "Mark No-Show (Cancel)",
+              icon: <LockKeyOpen size={15} className="text-rose-400" />,
+              onClick: () => handleReleaseSlot(b),
             },
           ]
         : []),
       ...(isCheckedIn
         ? [
             {
-              label: "Complete Session",
+              label: "View Live Station",
+              icon: <DesktopTower size={15} className="text-primary-cyan" />,
+              onClick: () => navigate(stationsPath),
+            },
+            {
+              label: "Mark Completed",
               icon: <Check size={15} className="text-indigo-400" />,
               onClick: () => handleStatusChange(b._id, "completed"),
             },
@@ -738,8 +922,6 @@ export default function BookingsPage({ isStaff = false }) {
                   ).length
                 : tab.id === "pending_whatsapp"
                 ? bookings.filter((b) => b.status === "pending").length
-                : tab.id === "refunded"
-                ? bookings.filter((b) => b.status === "refunded").length
                 : bookings.filter(
                     (b) =>
                       b.status === "completed" ||
@@ -811,22 +993,45 @@ export default function BookingsPage({ isStaff = false }) {
           </div>
 
           {/* Station Filter */}
-          <div className="flex items-center gap-1.5 rounded-xl border border-border-divider bg-app-bg px-2.5 h-9">
-            <DesktopTower size={13} className="text-primary-cyan shrink-0" />
-            <select
+          <div className="w-36">
+            <Select
+              size="sm"
+              ariaLabel="Filter by station"
               value={stationFilter}
-              onChange={(e) => setStationFilter(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-main focus:outline-none cursor-pointer"
-            >
-              {stationOptions.map((st) => (
-                <option key={st} value={st} className="bg-card-panel text-main">
-                  {st === "ALL" ? "All Screens" : st}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setStationFilter(val)}
+              icon={<DesktopTower size={13} className="text-primary-cyan" />}
+              options={stationOptions.map((st) => ({
+                value: st,
+                label: st === "ALL" ? "All Screens" : st,
+              }))}
+            />
           </div>
 
-          {/* Date Filter */}
+          {/* Quick IST Date Pills + Picker */}
+          <div className="flex items-center gap-1 rounded-xl border border-border-divider bg-app-bg p-1 h-9">
+            {[
+              { label: "Today", value: getTodayISTDateStr() },
+              { label: "Tomorrow", value: getTomorrowISTDateStr() },
+              { label: "All", value: "" },
+            ].map((pill) => {
+              const active = dateFilter === pill.value;
+              return (
+                <button
+                  key={pill.label}
+                  type="button"
+                  onClick={() => setDateFilter(pill.value)}
+                  className={`h-7 cursor-pointer rounded-lg px-2.5 font-mono text-[10px] font-semibold transition-colors ${
+                    active
+                      ? "bg-primary-cyan/20 text-primary-cyan"
+                      : "text-sub hover:text-main"
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              );
+            })}
+          </div>
+
           <div className="flex items-center gap-1.5 rounded-xl border border-border-divider bg-app-bg px-2.5 h-9">
             <Calendar size={13} className="text-primary-cyan shrink-0" />
             <input
@@ -835,22 +1040,6 @@ export default function BookingsPage({ isStaff = false }) {
               onChange={(e) => setDateFilter(e.target.value)}
               className="bg-transparent text-xs font-mono text-main focus:outline-none cursor-pointer"
             />
-            {dateFilter && (
-              <button
-                type="button"
-                onClick={() => {
-                  setDateFilter("");
-                  if (searchParams.has("date")) {
-                    searchParams.delete("date");
-                    setSearchParams(searchParams, { replace: true });
-                  }
-                }}
-                title="Show All Dates"
-                className="text-[10px] font-bold text-primary-cyan hover:underline ml-1 cursor-pointer"
-              >
-                All
-              </button>
-            )}
           </div>
         </div>
       </div>
@@ -1004,6 +1193,7 @@ export default function BookingsPage({ isStaff = false }) {
                 {filteredBookings.map((b) => {
                   const isPending = b.status === "pending";
                   const isConfirmed = b.status === "confirmed";
+                  const isExpired = isBookingExpired(b);
                   const isCheckedIn = b.status === "checked_in";
                   const isCompleted = b.status === "completed";
                   const isRefunded = b.status === "refunded";
@@ -1095,7 +1285,9 @@ export default function BookingsPage({ isStaff = false }) {
                         <span
                           className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2.5 py-1 rounded-lg border ${
                             isPending
-                              ? "border-amber-400/40 bg-amber-400/10 text-amber-400 animate-pulse"
+                              ? "border-amber-400/40 bg-amber-400/10 text-amber-300"
+                              : isExpired
+                              ? "border-amber-400/35 bg-amber-400/10 text-amber-300"
                               : isConfirmed
                               ? "border-primary-cyan/30 bg-primary-cyan/10 text-primary-cyan"
                               : isCheckedIn
@@ -1107,72 +1299,72 @@ export default function BookingsPage({ isStaff = false }) {
                               : "border-rose-400/30 bg-rose-400/10 text-rose-400"
                           }`}
                         >
-                          {isPending ? "Pending (WhatsApp)" : b.status.replace("_", " ")}
+                          {isPending
+                            ? "Pending"
+                            : isExpired
+                            ? "Slot Ended"
+                            : b.status.replace("_", " ")}
                         </span>
                       </td>
 
-                      {/* Quick Actions */}
+                      {/* Quick Actions - Single Clear Primary CTA + Edit + Overflow */}
                       <td className="py-3.5 px-4 whitespace-nowrap text-right">
                         <div className="inline-flex items-center justify-end gap-1.5">
-                          {isPending ? (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => handleApprovePending(b._id, b.phoneNumber)}
-                                className="flex items-center gap-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs px-2.5 py-1.5 rounded-lg font-bold shadow-sm transition-all cursor-pointer"
-                              >
-                                <CheckCircle size={13} weight="bold" /> Approve &amp; Mark Paid
-                              </button>
-                              {b.phoneNumber && (
-                                <button
-                                  type="button"
-                                  onClick={() => window.open(`https://wa.me/91${b.phoneNumber}`, "_blank")}
-                                  title="Chat on WhatsApp"
-                                  className="p-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 cursor-pointer"
-                                >
-                                  <WhatsappLogo size={14} weight="fill" />
-                                </button>
-                              )}
-                            </>
-                          ) : (
+                          {isPending && (
                             <button
                               type="button"
-                              onClick={() => handleResendTicket(b._id, b.phoneNumber)}
-                              className="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-500/10 transition-colors cursor-pointer"
-                              title="Resend WhatsApp Ticket Pass"
+                              onClick={() => handleApprovePending(b._id, b.phoneNumber)}
+                              className="flex items-center gap-1 bg-available hover:brightness-110 text-[#05070E] text-xs px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer"
                             >
-                              <WhatsappLogo size={15} weight="fill" />
+                              <CheckCircle size={13} weight="bold" /> Approve
                             </button>
                           )}
 
-                          {(isConfirmed || isCheckedIn) && (
+                          {isConfirmed && !isExpired && (
                             <button
                               type="button"
-                              onClick={() => openExtendModal(b)}
-                              className="flex items-center gap-1 bg-primary-cyan/10 border border-primary-cyan/30 text-primary-cyan hover:bg-primary-cyan/20 text-xs px-2 py-1 rounded-lg font-semibold cursor-pointer"
-                              title="Extend Session (+30m / +1hr)"
+                              disabled={checkingInId === b._id}
+                              onClick={() => handleCheckInAndStart(b)}
+                              title={`Check in & start session for ${b.customerName} on ${b.station}`}
+                              className="flex items-center gap-1 bg-white text-[#05070E] hover:bg-white/90 text-xs px-2.5 py-1 rounded-lg font-bold cursor-pointer disabled:opacity-50"
                             >
-                              <Plus size={12} weight="bold" /> Extend
+                              <Play size={11} weight="fill" />{" "}
+                              {checkingInId === b._id ? "Starting..." : "Start Session"}
                             </button>
                           )}
 
-                          {isConfirmed && (
+                          {isConfirmed && isExpired && (
                             <button
                               type="button"
-                              onClick={() => handleStatusChange(b._id, "checked_in")}
-                              className="flex items-center gap-1 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 text-xs px-2.5 py-1 rounded-lg font-semibold cursor-pointer"
+                              disabled={loggingPlayedId === b._id}
+                              onClick={() => handleMarkPlayed(b)}
+                              title="Log as played to record revenue into Activity Logs"
+                              className="flex items-center gap-1 bg-available/15 border border-available/35 text-available hover:bg-available/25 text-xs px-2.5 py-1 rounded-lg font-bold cursor-pointer disabled:opacity-50"
                             >
-                              <CheckCircle size={13} /> Check In
+                              <CheckCircle size={12} weight="bold" />{" "}
+                              {loggingPlayedId === b._id ? "Logging..." : "Log Played"}
                             </button>
                           )}
 
                           {isCheckedIn && (
                             <button
                               type="button"
-                              onClick={() => handleStatusChange(b._id, "completed")}
-                              className="flex items-center gap-1 bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 hover:bg-indigo-500/20 text-xs px-2.5 py-1 rounded-lg font-semibold cursor-pointer"
+                              onClick={() => navigate(stationsPath)}
+                              className="flex items-center gap-1.5 bg-primary-cyan/15 border border-primary-cyan/35 text-primary-cyan hover:bg-primary-cyan/25 text-xs px-2.5 py-1 rounded-lg font-bold cursor-pointer"
                             >
-                              <Check size={13} /> Complete
+                              <span className="size-1.5 rounded-full bg-primary-cyan animate-pulse" />
+                              Live Station
+                            </button>
+                          )}
+
+                          {(isConfirmed || isPending) && (
+                            <button
+                              type="button"
+                              onClick={() => setBookingToEdit(b)}
+                              className="p-1.5 rounded-lg border border-white/[0.09] bg-[#070910] text-sub hover:border-white/[0.22] hover:text-main transition-colors cursor-pointer"
+                              title={isExpired ? "Reschedule to a future slot" : "Edit / Reschedule"}
+                            >
+                              <PencilSimple size={13} weight="bold" />
                             </button>
                           )}
 
@@ -1199,253 +1391,362 @@ export default function BookingsPage({ isStaff = false }) {
           </div>
         </div>
       ) : (
-        /* COLUMN / CARD GRID MODE */
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-          {filteredBookings.map((b) => {
-            const isPending = b.status === "pending";
-            const isConfirmed = b.status === "confirmed";
-            const isCheckedIn = b.status === "checked_in";
-            const isCompleted = b.status === "completed";
-            const isRefunded = b.status === "refunded";
-            const gta6 = isGta6Booking(b);
+        /* COLUMN / CARD GRID MODE - Crisp iOS / Vercel Hairline Cards (Active vs Past / Needs Action) */
+        <div className="space-y-6">
+          {upcomingActiveList.length > 0 && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {upcomingActiveList.map((b) => {
+                const isPending = b.status === "pending";
+                const isConfirmed = b.status === "confirmed";
+                const isCheckedIn = b.status === "checked_in";
+                const isCompleted = b.status === "completed";
+                const isRefunded = b.status === "refunded";
+                const gta6 = isGta6Booking(b);
+                const finalCost =
+                  b.totalAmount !== undefined ? b.totalAmount : b.estimatedCost || 0;
+                const refCode = b.orderId || b.bookingCode || "";
+                const menuItems = buildMenuItems(b);
+                const isHighlighted = highlightId && String(b._id) === String(highlightId);
 
-            const finalCost =
-              b.totalAmount !== undefined ? b.totalAmount : b.estimatedCost || 0;
+                const statusBadge = isPending
+                  ? { label: "Pending", cls: "border-amber-400/35 bg-amber-400/10 text-amber-300" }
+                  : isConfirmed
+                  ? { label: "Confirmed", cls: "border-primary-cyan/30 bg-primary-cyan/10 text-primary-cyan" }
+                  : isCheckedIn
+                  ? { label: "In Session", cls: "border-available/35 bg-available/10 text-available" }
+                  : isCompleted
+                  ? { label: "Completed", cls: "border-white/[0.12] bg-white/[0.05] text-sub" }
+                  : isRefunded
+                  ? { label: "Refunded", cls: "border-amber-400/30 bg-amber-400/10 text-amber-300" }
+                  : { label: "Cancelled", cls: "border-occupied/35 bg-occupied/10 text-occupied" };
 
-            const menuItems = buildMenuItems(b);
+                return (
+                  <article
+                    key={b._id}
+                    className={`relative flex flex-col justify-between rounded-2xl border bg-[#0b0e17] p-4 shadow-[0_12px_32px_rgba(0,0,0,0.45),inset_0_1px_0_0_rgba(255,255,255,0.06)] transition-colors duration-150 ${
+                      isHighlighted
+                        ? "border-primary-cyan ring-2 ring-primary-cyan/35"
+                        : isPending
+                        ? "border-amber-400/40"
+                        : isCheckedIn
+                        ? "border-available/30"
+                        : gta6
+                        ? "border-fuchsia-400/30 hover:border-fuchsia-400/50"
+                        : "border-white/[0.08] hover:border-white/[0.16]"
+                    }`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate font-mono text-[10px] font-bold uppercase tracking-wider text-sub">
+                              {b.station || b.screen?.name || "Station"}
+                            </span>
+                            {gta6 && (
+                              <span className="rounded border border-fuchsia-400/35 bg-fuchsia-500/15 px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase text-fuchsia-300">
+                                GTA 6
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 font-mono text-xl font-bold tabular-nums tracking-tight text-main">
+                            {format12HourTime(b.startTime)}
+                          </p>
+                          <p className="font-mono text-[10px] text-sub">
+                            {formatBookingDateLabel(b.date)} · {b.duration}m{" "}
+                            {formatBookingMode(b.mode)}
+                            {b.extensionDuration ? ` (+${b.extensionDuration}m)` : ""}
+                          </p>
+                        </div>
 
-            return (
-              <div
-                key={b._id}
-                className={`bg-card-panel border rounded-2xl p-4 flex flex-col justify-between space-y-3 shadow-sm transition-all ${
-                  isPending
-                    ? "border-amber-400/50 shadow-amber-500/5 hover:border-amber-400"
-                    : gta6
-                    ? "border-fuchsia-500/30 hover:border-fuchsia-400/50"
-                    : "border-border-divider hover:border-primary-cyan/30"
-                }`}
-              >
-                <div className="space-y-2.5">
-                  {/* Header Row: Station + Order ID + Status + Three Dots Menu */}
-                  <div className="flex items-center justify-between gap-1">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[11px] font-bold text-primary-cyan uppercase tracking-wide">
-                        {b.station || b.screen?.name || "Station"}
-                      </span>
-                      {gta6 && (
-                        <span className="rounded bg-fuchsia-500/15 border border-fuchsia-500/30 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-fuchsia-300">
-                          GTA VI
-                        </span>
-                      )}
-                      {b.orderId && (
-                        <span className="text-[10px] font-mono font-bold text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded border border-amber-400/30">
-                          {b.orderId}
-                        </span>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider ${statusBadge.cls}`}
+                          >
+                            <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+                            {statusBadge.label}
+                          </span>
+
+                          <Dropdown
+                            trigger={
+                              <button
+                                type="button"
+                                className={`grid size-7 cursor-pointer place-items-center rounded-lg border border-white/[0.08] bg-[#070910] text-sub transition-colors hover:border-white/[0.2] hover:text-main ${FOCUS}`}
+                                title="More options"
+                              >
+                                <DotsThreeVertical size={15} weight="bold" />
+                              </button>
+                            }
+                            items={menuItems}
+                            align="right"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-white/[0.07] bg-[#070910] px-3 py-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="truncate text-sm font-semibold text-main">
+                            {b.customerName}
+                          </h3>
+                          <span className="shrink-0 font-mono text-sm font-bold tabular-nums text-available">
+                            {formatINR(finalCost)}
+                          </span>
+                        </div>
+
+                        <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[11px] text-sub">
+                          {b.phoneNumber ? (
+                            <a
+                              href={`tel:${b.phoneNumber}`}
+                              className="inline-flex min-w-0 items-center gap-1 truncate transition-colors hover:text-main"
+                            >
+                              <Phone size={11} className="shrink-0 text-available/80" />
+                              <span className="truncate">{b.phoneNumber}</span>
+                            </a>
+                          ) : (
+                            <span />
+                          )}
+                          {refCode && (
+                            <span className="shrink-0 text-[10px] text-sub/80">
+                              {refCode}
+                            </span>
+                          )}
+                        </div>
+
+                        {b.utr && (
+                          <p className="mt-1.5 truncate border-t border-white/[0.05] pt-1.5 font-mono text-[10px] text-available/85">
+                            UTR · {b.utr}
+                          </p>
+                        )}
+                      </div>
+
+                      {isPending && (
+                        <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] px-3 py-1.5 font-mono text-[10px] text-amber-200">
+                          <span>Awaiting WhatsApp payment</span>
+                          {b.expiresAt && (
+                            <span className="tabular-nums text-amber-300">
+                              Exp{" "}
+                              {new Date(b.expiresAt).toLocaleTimeString([], {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1">
-                      <span
-                        className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md border ${
-                          isPending
-                            ? "border-amber-400/40 bg-amber-400/10 text-amber-400 animate-pulse"
-                            : isConfirmed
-                            ? "border-primary-cyan/30 bg-primary-cyan/10 text-primary-cyan"
-                            : isCheckedIn
-                            ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-400"
-                            : isCompleted
-                            ? "border-indigo-400/30 bg-indigo-400/10 text-indigo-400"
-                            : isRefunded
-                            ? "border-amber-400/30 bg-amber-400/10 text-amber-400 font-bold"
-                            : "border-rose-400/30 bg-rose-400/10 text-rose-400"
-                        }`}
-                      >
-                        {isPending ? "Pending (WA)" : b.status.replace("_", " ")}
-                      </span>
-
-                      <Dropdown
-                        trigger={
+                    <div className="mt-3.5 border-t border-white/[0.06] pt-3">
+                      {isPending ? (
+                        <div className="grid grid-cols-[1fr_auto] gap-2">
                           <button
                             type="button"
-                            className="p-1 rounded-lg text-sub hover:text-main hover:bg-app-bg transition-colors cursor-pointer"
-                            title="Booking options"
+                            onClick={() => handleApprovePending(b._id, b.phoneNumber)}
+                            className={`flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-available px-3 text-xs font-bold text-[#05070E] transition-all hover:brightness-110 active:scale-[0.98] ${FOCUS}`}
                           >
-                            <DotsThreeVertical size={16} weight="bold" />
+                            <CheckCircle size={14} weight="bold" />
+                            <span>Approve &amp; Paid</span>
                           </button>
-                        }
-                        items={menuItems}
-                        align="right"
-                      />
+                          <button
+                            type="button"
+                            onClick={() => setBookingToEdit(b)}
+                            title="Edit / Reschedule"
+                            className={`grid size-9 cursor-pointer place-items-center rounded-xl border border-white/[0.09] bg-[#070910] text-sub transition-colors hover:border-white/[0.2] hover:text-main ${FOCUS}`}
+                          >
+                            <PencilSimple size={14} weight="bold" />
+                          </button>
+                        </div>
+                      ) : isConfirmed ? (
+                        <div className="grid grid-cols-[1fr_auto] gap-2">
+                          <button
+                            type="button"
+                            disabled={checkingInId === b._id}
+                            onClick={() => handleCheckInAndStart(b)}
+                            title={`Check in & start session for ${b.customerName}`}
+                            className={`flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-white px-3 text-xs font-bold text-[#05070E] transition-all hover:bg-white/90 active:scale-[0.98] disabled:opacity-60 ${FOCUS}`}
+                          >
+                            <Play size={12} weight="fill" />
+                            <span>
+                              {checkingInId === b._id ? "Starting..." : "Start Session"}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setBookingToEdit(b)}
+                            title="Reschedule or edit booking"
+                            className={`inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.09] bg-[#070910] px-3 text-xs font-semibold text-main transition-colors hover:border-white/[0.2] hover:bg-white/[0.04] active:scale-[0.98] ${FOCUS}`}
+                          >
+                            <PencilSimple size={13} weight="bold" />
+                            <span>Edit</span>
+                          </button>
+                        </div>
+                      ) : isCheckedIn ? (
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => navigate(stationsPath)}
+                            className={`flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary-cyan px-3 text-xs font-bold text-[#05070E] transition-all hover:brightness-110 active:scale-[0.98] ${FOCUS}`}
+                          >
+                            <span className="size-1.5 rounded-full bg-[#05070E] animate-pulse" />
+                            <span>Live Station</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openExtendModal(b)}
+                            className={`flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl border border-white/[0.09] bg-[#070910] px-3 text-xs font-semibold text-main transition-colors hover:border-white/[0.2] hover:bg-white/[0.04] active:scale-[0.98] ${FOCUS}`}
+                          >
+                            <Plus size={13} weight="bold" />
+                            <span>Extend</span>
+                          </button>
+                        </div>
+                      ) : null}
                     </div>
-                  </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
 
-                  {/* Customer Info */}
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-bold text-main flex items-center gap-1.5 truncate">
-                        <User size={14} className="text-primary-cyan shrink-0" />
-                        <span className="truncate">{b.customerName}</span>
-                      </h3>
-                      {b.bookingCode && (
-                        <span className="text-[10px] font-mono text-sub shrink-0">{b.bookingCode}</span>
-                      )}
-                    </div>
-                    <p className="text-xs text-sub flex items-center gap-1 mt-0.5 font-mono">
-                      <Phone size={12} className="text-emerald-400" /> {b.phoneNumber}
-                    </p>
-                  </div>
-
-                  {/* Time & Mode pill */}
-                  <div className="flex items-center justify-between bg-app-bg px-2.5 py-2 rounded-xl text-xs border border-border-divider/50">
-                    <span className="font-bold text-main flex items-center gap-1">
-                      <Clock size={13} className="text-primary-cyan" /> {format12HourTime(b.startTime)}
+          {/* Expired / Past Confirmed Bookings - Separated cleanly with plain-English resolution */}
+          {expiredActiveList.length > 0 && (
+            <section className="space-y-3 border-t border-white/[0.07] pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-heading text-sm font-bold text-main">
+                      Past Slots · Needs Action
+                    </h2>
+                    <span className="rounded-md border border-amber-400/35 bg-amber-400/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                      {expiredActiveList.length}
                     </span>
-                    <span className="text-sub font-mono text-[11px]">
-                      {b.duration}m ({formatBookingMode(b.mode)})
-                      {b.extensionDuration ? ` +${b.extensionDuration}m` : ""}
-                    </span>
                   </div>
-
-                  {/* Games if any */}
-                  {b.selectedGames && b.selectedGames.length > 0 && (
-                    <p className="text-[11px] text-sub truncate flex items-center gap-1">
-                      <GameController size={13} className="text-primary-cyan shrink-0" />
-                      <span className="truncate">{b.selectedGames.join(", ")}</span>
-                    </p>
-                  )}
-
-                  {/* Pending Notice Box */}
-                  {isPending && (
-                    <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] space-y-1">
-                      <div className="flex items-center justify-between text-amber-300 font-bold">
-                        <span className="flex items-center gap-1">
-                          <Clock size={12} className="text-amber-400" /> Awaiting WhatsApp Payment
-                        </span>
-                      </div>
-                      {b.expiresAt && (
-                        <p className="text-amber-400/80 text-[10px] font-mono">
-                          Slot lock expires:{" "}
-                          {new Date(b.expiresAt).toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Amount & UTR / Verification */}
-                  <div className="flex items-center justify-between text-xs px-1 pt-0.5">
-                    <span className="text-sub">Total Amount:</span>
-                    <span className="font-bold text-available font-mono text-sm">
-                      {formatINR(finalCost)}
-                    </span>
-                  </div>
-
-                  {b.utr && (
-                    <div className="flex items-center justify-between text-[11px] px-2 font-mono bg-emerald-500/5 rounded-lg py-1 border border-emerald-500/20">
-                      <span className="text-sub flex items-center gap-1">
-                        <Receipt size={12} className="text-emerald-400" /> UTR / Ref:
-                      </span>
-                      <span className="font-bold text-emerald-400">{b.utr}</span>
-                    </div>
-                  )}
-
-                  {/* Refund Audit Box */}
-                  {isRefunded && (
-                    <div className="mt-1 p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] space-y-0.5 font-mono">
-                      <div className="flex items-center justify-between text-amber-300 font-bold">
-                        <span>Refunded:</span>
-                        <span>{formatINR(b.refundDetails?.refundAmount || finalCost)}</span>
-                      </div>
-                      {b.refundDetails?.refundTransactionRef && (
-                        <p className="text-sub text-[10px] truncate">
-                          Ref: {b.refundDetails.refundTransactionRef}
-                        </p>
-                      )}
-                      {b.refundDetails?.refundReason && (
-                        <p className="text-sub text-[10px] truncate">
-                          Reason: {b.refundDetails.refundReason}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* Card Footer */}
-                <div className="flex items-center justify-between pt-2.5 border-t border-border-divider/50">
-                  <span className="text-[11px] text-sub font-mono">{b.date}</span>
-
-                  <div className="flex items-center gap-1.5">
-                    {!isPending && (
-                      <button
-                        type="button"
-                        onClick={() => handleResendTicket(b._id, b.phoneNumber)}
-                        className="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-500/10 transition-colors cursor-pointer"
-                        title="Resend WhatsApp Ticket Pass"
-                      >
-                        <WhatsappLogo size={14} weight="fill" />
-                      </button>
-                    )}
-
-                    {isPending && (
-                      <button
-                        type="button"
-                        onClick={() => handleApprovePending(b._id, b.phoneNumber)}
-                        className="flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs px-2.5 py-1 rounded-lg font-bold shadow-sm transition-all cursor-pointer"
-                      >
-                        <CheckCircle size={13} weight="bold" /> Approve &amp; Mark Paid
-                      </button>
-                    )}
-
-                    {(isConfirmed || isCheckedIn) && (
-                      <button
-                        type="button"
-                        onClick={() => openExtendModal(b)}
-                        className="flex items-center gap-1 bg-primary-cyan/10 border border-primary-cyan/30 text-primary-cyan hover:bg-primary-cyan/20 text-xs px-2 py-1 rounded-lg font-semibold cursor-pointer"
-                        title="Extend Session (+30m / +1hr)"
-                      >
-                        <Plus size={12} weight="bold" /> Extend
-                      </button>
-                    )}
-
-                    {isConfirmed && (
-                      <button
-                        type="button"
-                        onClick={() => handleStatusChange(b._id, "checked_in")}
-                        className="flex items-center gap-1 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 text-xs px-2.5 py-1 rounded-lg font-semibold cursor-pointer"
-                      >
-                        <CheckCircle size={13} /> Check In
-                      </button>
-                    )}
-
-                    {isCheckedIn && (
-                      <button
-                        type="button"
-                        onClick={() => handleStatusChange(b._id, "completed")}
-                        className="flex items-center gap-1 bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 hover:bg-indigo-500/20 text-xs px-2.5 py-1 rounded-lg font-semibold cursor-pointer"
-                      >
-                        <Check size={13} /> Complete
-                      </button>
-                    )}
-
-                    {!isConfirmed && !isRefunded && !isPending && (
-                      <button
-                        type="button"
-                        onClick={() => handleStatusChange(b._id, "confirmed")}
-                        className="flex items-center gap-1 text-xs text-primary-cyan hover:underline px-2 py-1 cursor-pointer"
-                        title="Undo to Confirmed"
-                      >
-                        <ArrowUUpLeft size={12} /> Undo
-                      </button>
-                    )}
-                  </div>
+                  <p className="mt-0.5 text-xs text-sub">
+                    Slot time has passed. Tap <strong className="text-main">Log Played</strong> if the player already played (adds revenue to Logs), <strong className="text-main">Reschedule</strong> to move their time, or mark No-Show in ⋯.
+                  </p>
                 </div>
               </div>
-            );
-          })}
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {expiredActiveList.map((b) => {
+                  const finalCost =
+                    b.totalAmount !== undefined ? b.totalAmount : b.estimatedCost || 0;
+                  const refCode = b.orderId || b.bookingCode || "";
+                  const menuItems = buildMenuItems(b);
+                  const isHighlighted = highlightId && String(b._id) === String(highlightId);
+
+                  return (
+                    <article
+                      key={b._id}
+                      className={`relative flex flex-col justify-between rounded-2xl border bg-[#0b0e17]/85 p-4 shadow-[0_12px_32px_rgba(0,0,0,0.4),inset_0_1px_0_0_rgba(255,255,255,0.05)] ${
+                        isHighlighted
+                          ? "border-primary-cyan ring-2 ring-primary-cyan/35"
+                          : "border-amber-400/25"
+                      }`}
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="truncate font-mono text-[10px] font-bold uppercase tracking-wider text-sub">
+                              {b.station || b.screen?.name || "Station"}
+                            </span>
+                            <p className="mt-1 font-mono text-xl font-bold tabular-nums tracking-tight text-main/80">
+                              {format12HourTime(b.startTime)}
+                            </p>
+                            <p className="font-mono text-[10px] text-sub">
+                              {formatBookingDateLabel(b.date)} · {b.duration}m{" "}
+                              {formatBookingMode(b.mode)}
+                            </p>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1">
+                            <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/35 bg-amber-400/10 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-amber-300">
+                              Slot Ended
+                            </span>
+                            <Dropdown
+                              trigger={
+                                <button
+                                  type="button"
+                                  className={`grid size-7 cursor-pointer place-items-center rounded-lg border border-white/[0.08] bg-[#070910] text-sub transition-colors hover:border-white/[0.2] hover:text-main ${FOCUS}`}
+                                  title="More options"
+                                >
+                                  <DotsThreeVertical size={15} weight="bold" />
+                                </button>
+                              }
+                              items={menuItems}
+                              align="right"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="rounded-xl border border-white/[0.07] bg-[#070910] px-3 py-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="truncate text-sm font-semibold text-main">
+                              {b.customerName}
+                            </h3>
+                            <span className="shrink-0 font-mono text-sm font-bold tabular-nums text-available">
+                              {formatINR(finalCost)}
+                            </span>
+                          </div>
+                          <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[11px] text-sub">
+                            {b.phoneNumber ? (
+                              <a
+                                href={`tel:${b.phoneNumber}`}
+                                className="inline-flex min-w-0 items-center gap-1 truncate transition-colors hover:text-main"
+                              >
+                                <Phone size={11} className="shrink-0 text-available/80" />
+                                <span className="truncate">{b.phoneNumber}</span>
+                              </a>
+                            ) : (
+                              <span />
+                            )}
+                            {refCode && (
+                              <span className="shrink-0 text-[10px] text-sub/80">
+                                {refCode}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* NO "Start Session" - only Log Played or Reschedule */}
+                      <div className="mt-3.5 grid grid-cols-2 gap-2 border-t border-white/[0.06] pt-3">
+                        <button
+                          type="button"
+                          disabled={loggingPlayedId === b._id}
+                          onClick={() => handleMarkPlayed(b)}
+                          title="Player already played - log revenue to Activity Logs and close booking"
+                          className={`flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-available/15 border border-available/35 px-2.5 text-xs font-bold text-available transition-colors hover:bg-available/25 active:scale-[0.98] disabled:opacity-50 ${FOCUS}`}
+                        >
+                          <CheckCircle size={13} weight="bold" />
+                          <span>
+                            {loggingPlayedId === b._id ? "Logging..." : "Log Played"}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBookingToEdit(b)}
+                          title="Move this booking to an upcoming slot"
+                          className={`flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/[0.1] bg-[#070910] px-2.5 text-xs font-semibold text-main transition-colors hover:border-white/[0.22] active:scale-[0.98] ${FOCUS}`}
+                        >
+                          <PencilSimple size={13} weight="bold" />
+                          <span>Reschedule</span>
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </div>
       )}
+
+      {/* Edit / Reschedule Booking Modal */}
+      <EditBookingModal
+        isOpen={Boolean(bookingToEdit)}
+        onClose={() => setBookingToEdit(null)}
+        booking={bookingToEdit}
+        screens={screens}
+        onSaved={() => fetchBookings(true)}
+      />
 
       {/* Extend Session Modal (Synced with DB Pricing Service) */}
       <ExtendBookingModal
@@ -1467,6 +1768,15 @@ export default function BookingsPage({ isStaff = false }) {
         }}
         booking={bookingToRefund}
         onRefundProcessed={() => fetchBookings(true)}
+      />
+
+      {/* Reassign Screen Modal */}
+      <ReassignScreenModal
+        isOpen={Boolean(bookingToReassign)}
+        onClose={() => setBookingToReassign(null)}
+        booking={bookingToReassign}
+        screens={screens}
+        onSuccess={() => fetchBookings(true)}
       />
 
       {/* Delete Confirmation Modal */}

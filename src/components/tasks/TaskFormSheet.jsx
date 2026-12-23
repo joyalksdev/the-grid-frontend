@@ -3,6 +3,7 @@ import { useState, useId } from "react";
 import { taskService } from "../../services/taskService";
 import { notify } from "../../utils/toastController";
 import Sheet, { INPUT_CLASS, PRIMARY_BTN, OptionCard, FOCUS } from "../ui/Sheet";
+import Select from "../ui/Select";
 import {
   TASK_TYPES,
   TASK_TYPE_ORDER,
@@ -294,27 +295,27 @@ export default function TaskFormSheet({
           >
             Assignee
           </label>
-          <select
+          <Select
             id={assignedId}
             value={formData.assignedTo}
-            onChange={set("assignedTo")}
-            className={`${INPUT_CLASS} cursor-pointer`}
-          >
-            <option value="">All Floor Staff</option>
-            {actualStaff.map((s) => {
-              const isActive =
-                s.isActive === true ||
-                s.status === "active" ||
-                s.status === "online";
-              const handle = s.username ? `@${s.username}` : s.name;
-              return (
-                <option key={s._id} value={s._id}>
-                  {handle} {s.name && s.username ? `(${s.name})` : ""}{" "}
-                  {isActive ? "· Active" : "· Inactive"}
-                </option>
-              );
-            })}
-          </select>
+            onChange={(val) => setFormData((f) => ({ ...f, assignedTo: val }))}
+            options={[
+              { value: "", label: "All Floor Staff" },
+              ...actualStaff.map((s) => {
+                const isActive =
+                  s.isActive === true ||
+                  s.status === "active" ||
+                  s.status === "online";
+                const handle = s.username ? `@${s.username}` : s.name;
+                return {
+                  value: s._id,
+                  label: `${handle}${s.name && s.username ? ` (${s.name})` : ""} · ${
+                    isActive ? "Active" : "Inactive"
+                  }`,
+                };
+              }),
+            ]}
+          />
         </div>
 
         {taskType === "scheduled" && (

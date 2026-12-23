@@ -1,4 +1,4 @@
-// src/utils/winterPrefs.js — Per-user local preferences for toggling Christmas snow effects cleanly
+// src/utils/winterPrefs.js - Per-user local preferences for toggling Christmas snow effects cleanly
 import { useState, useEffect, useCallback } from "react";
 
 const WINTER_PREFS_KEY = "grid_winter_prefs_v1";

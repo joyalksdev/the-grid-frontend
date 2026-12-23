@@ -14,6 +14,7 @@ import {
 import { useNotifications } from "../../context/NotificationContext";
 import { notificationService } from "../../services/notificationService";
 import { notify } from "../../utils/toastController";
+import Select from "../../components/ui/Select";
 
 const FILTER_TABS = [
   { id: "all", label: "All" },
@@ -310,17 +311,11 @@ export default function NotificationsPage() {
                 Target Page Link{" "}
                 <span className="font-normal text-sub">(optional)</span>
               </label>
-              <select
+              <Select
                 value={actionUrl}
-                onChange={(e) => setActionUrl(e.target.value)}
-                className="h-9.5 w-full cursor-pointer rounded-xl border border-white/[0.08] bg-[#070910] px-3 text-xs text-main focus:border-white/[0.2] focus:outline-none"
-              >
-                {QUICK_LINKS.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setActionUrl(val)}
+                options={QUICK_LINKS}
+              />
             </div>
 
             <button

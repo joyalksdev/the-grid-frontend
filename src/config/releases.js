@@ -5,7 +5,7 @@
 
 /* global __APP_VERSION__, __BUILD_TIME__ */
 export const APP_VERSION =
-  typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "3.7.0";
+  typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "3.8.0";
 
 export const APP_VERSION_LABEL = `v${APP_VERSION}`;
 
@@ -28,9 +28,46 @@ export function openWhatsNewModal() {
  */
 export const RELEASES = [
   {
+    version: "3.8.0",
+    date: "Dec 23, 2026",
+    badge: "Latest Release",
+    headline: "Offer Maker, Exact Custom Timers, Smart Booking Locks & Mid-Game Transfers",
+    summary:
+      "The Grid Console v3.8.0 launches the Offer Maker with Amazon-style strikethrough discounts and free bonus time, exact custom-minute sessions (e.g., 10 min test drives), booking-aware station locks & extension guards, mid-game screen transfers, unified custom dropdowns, and live PWA icon + stale-chunk crash fixes.",
+    highlights: [
+      {
+        type: "new",
+        icon: "sparkles",
+        title: "Offer Maker & Amazon-Style Start Session Deals",
+        description:
+          "Create flat/percentage discounts, free bonus minutes (like 1 hr + 15m free or Squad 4P deals), and repeat-per-block toggles right inside Pricing & Offers. Best matching deals auto-apply in Start Session with strikethrough pricing, 1-tap skip/switch, and live Rate Board & PDF Poster previews.",
+      },
+      {
+        type: "improved",
+        icon: "wrench",
+        title: "Exact Custom-Time Sessions & Pro-Rata Calculator",
+        description:
+          "Start exact custom durations like 10 min test drives without rounding up to 15 min, with automatic pro-rata pricing rounded to the nearest ₹5 and optional manual ₹ override.",
+      },
+      {
+        type: "new",
+        icon: "sync",
+        title: "Booking Slot Locks, Extension Guards & Mid-Game Screen Transfers",
+        description:
+          "Station cards lock automatically for upcoming bookings, Start & Extend modals prevent overlapping confirmed slots, and occupied sessions can be transferred mid-game to a free compatible screen while preserving timers, early payment, and linked bookings.",
+      },
+      {
+        type: "fixed",
+        icon: "shield",
+        title: "PWA App Icon Updates, Safari Stale-Chunk Recovery & Custom Dropdowns",
+        description:
+          "Fixed Android/iOS Home Screen app icon syncing, eliminated post-deploy text/html MIME module crashes with automatic chunk recovery, and replaced all native HTML selects with a unified obsidian Select component.",
+      },
+    ],
+  },
+  {
     version: "3.7.0",
     date: "Dec 17, 2026",
-    badge: "Latest Release",
     headline: "Rate Card PDF & A4 Poster, Android Push Fix & Floor Task Filtering",
     summary:
       "The Grid Console v3.7.0 launches Share/Download Rate Card PDFs and a printable A4 Rate Card Poster, fixes Android Web Push delivery with 1-tap Test Push diagnostics, adds per-route page titles, and filters Floor Tasks by today's scheduled weekday.",

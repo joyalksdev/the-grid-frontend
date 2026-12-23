@@ -1,4 +1,4 @@
-// src/components/common/SeasonalAmbientOverlay.jsx — Crisp 60fps Offscreen Sprite Snowfall (real collision landing on card snow caps) + Foreground Shed Snow Physics
+// src/components/common/SeasonalAmbientOverlay.jsx - Crisp 60fps Offscreen Sprite Snowfall (real collision landing on card snow caps) + Foreground Shed Snow Physics
 import { useEffect, useRef } from "react";
 import { useReducedMotion } from "framer-motion";
 import confetti from "canvas-confetti";

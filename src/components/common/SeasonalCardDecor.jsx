@@ -1,4 +1,4 @@
-// src/components/common/SeasonalCardDecor.jsx — Interactive Growing Snow Cap (catches real flakes, grows taller if untouched, brush off on hover) + Seamless Frosted Glass
+// src/components/common/SeasonalCardDecor.jsx - Interactive Growing Snow Cap (catches real flakes, grows taller if untouched, brush off on hover) + Seamless Frosted Glass
 import { useEffect, useId, useRef } from "react";
 import { useReducedMotion } from "framer-motion";
 import { useBranding } from "../../context/BrandingContext";

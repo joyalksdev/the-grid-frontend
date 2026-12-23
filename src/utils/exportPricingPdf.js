@@ -1,4 +1,4 @@
-// src/utils/exportPricingPdf.js — Generates a clean, customer-ready A4 PDF Rate Card (with mobile share sheet + direct download)
+// src/utils/exportPricingPdf.js - Generates a clean, customer-ready A4 PDF Rate Card (with mobile share sheet + direct download)
 import { formatMinutes } from "../components/ui/PriceCalculator";
 
 const MODE_LABELS = {
@@ -53,6 +53,8 @@ async function loadLogoAsDataUrl(url) {
 export async function exportRatesAsPdf({
   modeKeys = [],
   getTiers,
+  activeOffers = [],
+  calculateSessionPricing = null,
   appName = "THE GRID",
   logoUrl = "/logo.png",
   action = "download", // "download" | "share"
@@ -112,6 +114,38 @@ export async function exportRatesAsPdf({
   const colGap = 6;
   const cardW = (contentW - colGap) / 2;
   let yCursor = 33;
+
+  // Optional Active Offers Banner Strip
+  if (activeOffers && activeOffers.length > 0) {
+    const offerSummary = activeOffers
+      .map((o) => {
+        const perks = [];
+        if (o.discountType === "flat" && o.discountValue > 0)
+          perks.push(`Rs.${o.discountValue} OFF`);
+        if (o.discountType === "percentage" && o.discountValue > 0)
+          perks.push(`${o.discountValue}% OFF`);
+        if (Number(o.bonusMinutes) > 0) perks.push(`+${o.bonusMinutes}m FREE`);
+        return `${o.title} (${perks.join(" + ")})`;
+      })
+      .join("  |  ");
+
+    doc.setFillColor(10, 26, 22);
+    doc.setDrawColor(0, 200, 115);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(margin, yCursor, contentW, 10, 2.2, 2.2, "FD");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.8);
+    doc.setTextColor(0, 255, 135);
+    doc.text("OFFERS:", margin + 3.5, yCursor + 6.3);
+
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(235, 245, 240);
+    const trimmed = doc.splitTextToSize(offerSummary, contentW - 24)[0] || offerSummary;
+    doc.text(trimmed, margin + 20, yCursor + 6.3);
+
+    yCursor += 14.5;
+  }
 
   const pairs = [];
   for (let i = 0; i < modeKeys.length; i += 2) {
@@ -187,7 +221,7 @@ export async function exportRatesAsPdf({
 
       let innerY = yCursor + 20;
 
-      const drawGroup = (label, tiers) => {
+      const drawGroup = (label, tiers, isExtension) => {
         if (!tiers.length) return;
         doc.setFont("helvetica", "bold");
         doc.setFontSize(7.2);
@@ -196,10 +230,16 @@ export async function exportRatesAsPdf({
         innerY += 5;
 
         tiers.forEach((t, idx) => {
+          const evalRes = calculateSessionPricing
+            ? calculateSessionPricing(modeKey, t.minutes, isExtension)
+            : null;
+          const displayPrice = evalRes?.hasDiscount ? evalRes.finalPrice : t.price;
+          const bonusTag = evalRes?.hasBonusTime ? ` (+${evalRes.bonusMinutes}m free)` : "";
+
           doc.setFont("helvetica", "normal");
           doc.setFontSize(9);
           doc.setTextColor(235, 240, 248);
-          doc.text(formatMinutes(t.minutes), x + 5, innerY);
+          doc.text(`${formatMinutes(t.minutes)}${bonusTag}`, x + 5, innerY);
 
           doc.setFont("helvetica", "bold");
           if (isGta6) {
@@ -207,10 +247,12 @@ export async function exportRatesAsPdf({
           } else {
             doc.setTextColor(0, 255, 135);
           }
-          const priceStr = fmtRs(t.price);
+          const priceStr = evalRes?.hasDiscount
+            ? `${fmtRs(t.price)} -> ${fmtRs(displayPrice)}`
+            : fmtRs(displayPrice);
           const perPlayerSuffix =
             meta.players > 1
-              ? ` (${fmtRs(Math.round(t.price / meta.players))}/p)`
+              ? ` (${fmtRs(Math.round(displayPrice / meta.players))}/p)`
               : "";
           doc.text(`${priceStr}${perPlayerSuffix}`, x + cardW - 5, innerY, {
             align: "right",
@@ -226,8 +268,8 @@ export async function exportRatesAsPdf({
         innerY += 2.5;
       };
 
-      drawGroup("Standard Sessions", getTiers(modeKey, false));
-      drawGroup("Extensions", getTiers(modeKey, true));
+      drawGroup("Standard Sessions", getTiers(modeKey, false), false);
+      drawGroup("Extensions", getTiers(modeKey, true), true);
 
       if (meta.note) {
         doc.setFont("helvetica", "normal");

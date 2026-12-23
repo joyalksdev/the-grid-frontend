@@ -1,4 +1,4 @@
-// src/context/NotificationContext.jsx — In-app notification drawer, critical modal queue, PWA install prompt & Web Push sync
+// src/context/NotificationContext.jsx - In-app notification drawer, critical modal queue, PWA install prompt & Web Push sync
 import {
   createContext,
   useContext,
@@ -239,12 +239,14 @@ export const NotificationProvider = ({ children }) => {
         notify.success(item.title);
       }
 
-      // Queue for bottom-left notification modal if important/critical or modal popup
+      // Queue for bottom-left notification modal if important/critical or booking lock/pending/late
       if (
         (item.isModalPopup ||
           item.priority === "important" ||
           item.priority === "critical" ||
-          item.type === "booking_pending") &&
+          item.type === "booking_pending" ||
+          item.type === "booking_locked" ||
+          item.type === "booking_expired") &&
         !isAckByMe
       ) {
         setModalQueue((prev) => {

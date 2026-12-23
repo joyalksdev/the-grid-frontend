@@ -18,6 +18,7 @@ import { useSocket } from "../../context/SocketContext";
 import { notify } from "../../utils/toastController";
 import Sheet, { INPUT_CLASS, PRIMARY_BTN, FOCUS } from "../../components/ui/Sheet";
 import Dropdown from "../../components/ui/Dropdown";
+import Select from "../../components/ui/Select";
 import ConfirmModal from "../../components/ui/ConfirmModal";
 import Loader from "../../components/ui/Loader";
 import Tooltip from "../../components/ui/Tooltip";
@@ -313,15 +314,15 @@ function UserFormSheet({ isOpen, onClose, editingUser, onSaved }) {
             >
               Workspace Role
             </label>
-            <select
+            <Select
               id={roleId}
               value={formData.role}
-              onChange={set("role")}
-              className={`${INPUT_CLASS} cursor-pointer`}
-            >
-              <option value="operator">Operator</option>
-              <option value="admin">Admin</option>
-            </select>
+              onChange={(val) => setFormData((f) => ({ ...f, role: val }))}
+              options={[
+                { value: "operator", label: "Operator" },
+                { value: "admin", label: "Admin" },
+              ]}
+            />
           </div>
         </div>
 
@@ -948,7 +949,7 @@ export default function UserManagementPage() {
                           </div>
                         ) : (
                           <span className="font-mono text-[11px] text-sub/40">
-                            —
+                            -
                           </span>
                         )}
                       </div>

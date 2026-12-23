@@ -1,18 +1,28 @@
 // src/pages/Dashboard.jsx
-import { useState, useMemo, useRef, useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useState, useMemo, useRef, useEffect, useCallback } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import ScreenCard from "../components/ui/ScreenCard";
 import StartSessionModal from "../components/ui/StartSessionModal";
 import CheckoutModal from "../components/ui/CheckoutModal";
 import ExtendModal from "../components/ui/ExtendModal";
+import TransferScreenModal from "../components/ui/TransferScreenModal";
 import ConfirmModal from "../components/ui/ConfirmModal";
+import ReassignScreenModal from "../components/bookings/ReassignScreenModal";
+import EditBookingModal from "../components/bookings/EditBookingModal";
 import StaffFloorWidgets from "../components/dashboard/StaffFloorWidgets";
 import Loader from "../components/ui/Loader";
 import { useTimers } from "../context/TimerContext";
 import { useSocket } from "../context/SocketContext";
 import { useAuth } from "../context/AuthContext";
+import { bookingService } from "../services/bookingService";
+import { notify } from "../utils/toastController";
 import { formatINR } from "../utils/format";
+import {
+  getTodayISTDateStr,
+  getScreenReservationState,
+  format12HourTime,
+} from "../utils/bookingSlots";
 import { ArrowClockwise, SlidersHorizontal } from "@phosphor-icons/react";
 
 const FILTERS = [
@@ -60,6 +70,7 @@ export default function Dashboard() {
     screens,
     startSession,
     extendSession,
+    transferSession,
     recordEarlyPayment,
     cancelSession,
     checkoutSession,
@@ -67,9 +78,67 @@ export default function Dashboard() {
     loading,
     refreshing,
   } = useTimers();
-  const { isConnected } = useSocket();
+  const { isConnected, socket } = useSocket();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
+
+  const [todaysBookings, setTodaysBookings] = useState([]);
+  const [clockMs, setClockMs] = useState(() => Date.now());
+  const [checkingInBookingId, setCheckingInBookingId] = useState(null);
+  const [editTargetBooking, setEditTargetBooking] = useState(null);
+  const [reassignTargetBooking, setReassignTargetBooking] = useState(null);
+  const [releaseTargetBooking, setReleaseTargetBooking] = useState(null);
+
+  const fetchTodaysBookings = useCallback(async () => {
+    try {
+      const todayIST = getTodayISTDateStr();
+      const data = await bookingService.getBookings({ date: todayIST });
+      const list = Array.isArray(data) ? data : data?.bookings || [];
+      setTodaysBookings(list);
+    } catch {
+      // Keep previous list if offline
+    }
+  }, []);
+
+  // Load today's bookings & tick every 15s so T-5m slot locks activate automatically on time
+  useEffect(() => {
+    let active = true;
+    bookingService
+      .getBookings({ date: getTodayISTDateStr() })
+      .then((data) => {
+        if (!active) return;
+        const list = Array.isArray(data) ? data : data?.bookings || [];
+        setTodaysBookings(list);
+      })
+      .catch(() => {});
+    const tickId = setInterval(() => setClockMs(Date.now()), 15000);
+    return () => {
+      active = false;
+      clearInterval(tickId);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onGlobalRefresh = () => fetchTodaysBookings();
+    window.addEventListener("grid:refresh-app", onGlobalRefresh);
+    if (!socket) {
+      return () => window.removeEventListener("grid:refresh-app", onGlobalRefresh);
+    }
+    socket.on("booking_created", fetchTodaysBookings);
+    socket.on("booking_updated", fetchTodaysBookings);
+    socket.on("booking_deleted", fetchTodaysBookings);
+    socket.on("slot_locked", fetchTodaysBookings);
+    socket.on("slot_unlocked", fetchTodaysBookings);
+    return () => {
+      window.removeEventListener("grid:refresh-app", onGlobalRefresh);
+      socket.off("booking_created", fetchTodaysBookings);
+      socket.off("booking_updated", fetchTodaysBookings);
+      socket.off("booking_deleted", fetchTodaysBookings);
+      socket.off("slot_locked", fetchTodaysBookings);
+      socket.off("slot_unlocked", fetchTodaysBookings);
+    };
+  }, [socket, fetchTodaysBookings]);
 
   const isStaffWorkspace = !["admin", "owner"].includes(user?.role);
   const prefsStorageKey = `grid_staff_dashboard_prefs_${user?._id || "default"}`;
@@ -184,7 +253,71 @@ export default function Dashboard() {
     closeModal();
   };
 
+  const handleTransferSubmit = async (sourceScreenId, targetScreenId) => {
+    await transferSession(sourceScreenId, targetScreenId);
+    fetchTodaysBookings();
+    closeModal();
+  };
+
+  const handleCheckInBooking = async (booking) => {
+    if (!booking?._id || checkingInBookingId) return;
+    setCheckingInBookingId(booking._id);
+    try {
+      const res = await bookingService.checkInBooking(booking._id);
+      notify.success(
+        res?.message || `Started session for ${booking.customerName}`
+      );
+      await Promise.all([fetchScreens(true), fetchTodaysBookings()]);
+    } catch (err) {
+      notify.error(
+        err?.response?.data?.error || "Could not check in booking"
+      );
+    } finally {
+      setCheckingInBookingId(null);
+    }
+  };
+
+  const handleReleaseBookingConfirm = async () => {
+    if (!releaseTargetBooking?._id) return;
+    try {
+      const res = await bookingService.releaseBookingSlot(
+        releaseTargetBooking._id,
+        "No-show / slot released from Stations"
+      );
+      notify.success(res?.message || "Slot unlocked");
+      fetchTodaysBookings();
+    } catch (err) {
+      notify.error(err?.response?.data?.error || "Could not release slot");
+    } finally {
+      setReleaseTargetBooking(null);
+    }
+  };
+
+  const handleViewBooking = (bookingId) => {
+    navigate(bookingId ? `/booking?highlight=${bookingId}` : "/booking");
+  };
+
+  const reservationMap = useMemo(() => {
+    const map = {};
+    screens.forEach((scr) => {
+      const key = String(scr.screenId ?? scr.id ?? scr._id);
+      map[key] = getScreenReservationState(scr, todaysBookings, clockMs);
+    });
+    return map;
+  }, [screens, todaysBookings, clockMs]);
+
+  const selectedScreenBookings = useMemo(() => {
+    if (!selectedScreen) return [];
+    const key = String(selectedScreen.screenId ?? selectedScreen.id ?? selectedScreen._id);
+    return reservationMap[key]?.allTodayForScreen || [];
+  }, [selectedScreen, reservationMap]);
+
   const activeCount = screens.filter((s) => s.status === "occupied").length;
+  const lockedCount = screens.filter((s) => {
+    if (s.status === "occupied") return false;
+    const key = String(s.screenId ?? s.id ?? s._id);
+    return Boolean(reservationMap[key]?.lockedBooking);
+  }).length;
   const availableCount = screens.length - activeCount;
 
   const visibleScreens = screens.filter((s) =>
@@ -201,6 +334,8 @@ export default function Dashboard() {
     selectedScreen?.status === "occupied";
   const isExtendOpen =
     activeModal === "extend" && selectedScreen?.status === "occupied";
+  const isTransferOpen =
+    activeModal === "transfer" && selectedScreen?.status === "occupied";
   const isCancelOpen =
     activeModal === "cancel" && selectedScreen?.status === "occupied";
   const isStartOpen =
@@ -255,11 +390,25 @@ export default function Dashboard() {
                 {loading ? "..." : availableCount}
               </span>
             </div>
+            {lockedCount > 0 && (
+              <div className="flex flex-1 items-center justify-center gap-2 px-3.5 sm:flex-initial">
+                <span className="size-1.5 rounded-full bg-amber-400" />
+                <span className="font-mono text-[10px] uppercase tracking-wider text-sub">
+                  Locked
+                </span>
+                <span className="font-mono text-xs font-bold tabular-nums text-amber-300">
+                  {lockedCount}
+                </span>
+              </div>
+            )}
           </div>
 
           <button
             type="button"
-            onClick={() => fetchScreens(true)}
+            onClick={() => {
+              fetchScreens(true);
+              fetchTodaysBookings();
+            }}
             disabled={refreshing}
             title="Refresh live stations"
             aria-label="Refresh live stations"
@@ -437,26 +586,46 @@ export default function Dashboard() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {visibleScreens.map((screen) => (
-            <ScreenCard
-              key={screen.screenId || screen.id || screen._id}
-              screen={screen}
-              onStartSession={openModal("start")}
-              onCheckoutPrompt={openModal("checkout")}
-              onExtendPrompt={openModal("extend")}
-              onEarlyPaymentPrompt={openModal("early_payment")}
-              onCancelPrompt={openModal("cancel")}
-            />
-          ))}
+          {visibleScreens.map((screen) => {
+            const key = String(screen.screenId ?? screen.id ?? screen._id);
+            return (
+              <ScreenCard
+                key={key}
+                screen={screen}
+                reservationState={reservationMap[key]}
+                checkingInBookingId={checkingInBookingId}
+                onStartSession={openModal("start")}
+                onCheckoutPrompt={openModal("checkout")}
+                onExtendPrompt={openModal("extend")}
+                onTransferPrompt={openModal("transfer")}
+                onEarlyPaymentPrompt={openModal("early_payment")}
+                onCancelPrompt={openModal("cancel")}
+                onCheckInBooking={handleCheckInBooking}
+                onEditBooking={(b) => setEditTargetBooking(b)}
+                onReassignBooking={(b) => setReassignTargetBooking(b)}
+                onReleaseBooking={(b) => setReleaseTargetBooking(b)}
+                onViewBooking={handleViewBooking}
+              />
+            );
+          })}
         </div>
       )}
 
       {/* Optional Customizable Floor Widgets (Staff Workspace Only) */}
-      {isStaffWorkspace && <StaffFloorWidgets prefs={widgetPrefs} />}
+      {isStaffWorkspace && (
+        <StaffFloorWidgets
+          prefs={widgetPrefs}
+          screens={screens}
+          checkingInBookingId={checkingInBookingId}
+          onCheckInBooking={handleCheckInBooking}
+          onReassignBooking={(b) => setReassignTargetBooking(b)}
+        />
+      )}
 
       {/* Modals */}
       <StartSessionModal
         screen={selectedScreen}
+        screenBookings={selectedScreenBookings}
         isOpen={isStartOpen}
         onClose={closeModal}
         onSubmit={handleStartSubmit}
@@ -478,10 +647,24 @@ export default function Dashboard() {
 
       <ExtendModal
         screen={selectedScreen}
+        screenBookings={selectedScreenBookings}
         isOpen={isExtendOpen}
         onClose={closeModal}
         onConfirm={handleExtendSubmit}
+        onTransferRequested={() => {
+          setModalKey((k) => k + 1);
+          setActiveModal("transfer");
+        }}
         modalKey={modalKey}
+      />
+
+      <TransferScreenModal
+        screen={selectedScreen}
+        screens={screens}
+        todaysBookings={todaysBookings}
+        isOpen={isTransferOpen}
+        onClose={closeModal}
+        onConfirm={handleTransferSubmit}
       />
 
       <ConfirmModal
@@ -491,12 +674,45 @@ export default function Dashboard() {
         danger
         title="Cancel & Undo Session?"
         message={
-          selectedScreen?.activeSession?.isPrepaid
-            ? `Undo ${selectedScreen?.activeSession?.player || "Guest"}'s session on ${selectedScreen?.name}? Note: ${formatINR(selectedScreen.activeSession.paidAmount)} early payment was recorded — refund if needed. No revenue log will be created.`
+          selectedScreen?.activeSession?.bookingId
+            ? `Undo ${selectedScreen?.activeSession?.player || "player"}'s check-in on ${selectedScreen?.name}? The station will return to Available and the booking (${selectedScreen.activeSession.bookingCode || "confirmed"}) will be restored to Confirmed.`
+            : selectedScreen?.activeSession?.isPrepaid
+            ? `Undo ${selectedScreen?.activeSession?.player || "Guest"}'s session on ${selectedScreen?.name}? Note: ${formatINR(selectedScreen.activeSession.paidAmount)} early payment was recorded - refund if needed. No revenue log will be created.`
             : `Undo ${selectedScreen?.activeSession?.player || "Guest"}'s session on ${selectedScreen?.name}? The station will immediately return to Available without logging revenue.`
         }
         confirmText="Cancel Session"
         cancelText="Keep Running"
+      />
+
+      <EditBookingModal
+        isOpen={Boolean(editTargetBooking)}
+        onClose={() => setEditTargetBooking(null)}
+        booking={editTargetBooking}
+        screens={screens}
+        onSaved={() => fetchTodaysBookings()}
+      />
+
+      <ReassignScreenModal
+        isOpen={Boolean(reassignTargetBooking)}
+        onClose={() => setReassignTargetBooking(null)}
+        booking={reassignTargetBooking}
+        screens={screens}
+        onSuccess={() => fetchTodaysBookings()}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(releaseTargetBooking)}
+        onClose={() => setReleaseTargetBooking(null)}
+        onConfirm={handleReleaseBookingConfirm}
+        danger
+        title="Release Reserved Slot?"
+        message={
+          releaseTargetBooking
+            ? `Release ${releaseTargetBooking.customerName}'s ${format12HourTime(releaseTargetBooking.startTime)} reservation on ${releaseTargetBooking.station}? The screen will unlock immediately and the booking will be marked Cancelled (No-Show).`
+            : ""
+        }
+        confirmText="Release Slot"
+        cancelText="Keep Locked"
       />
     </div>
   );

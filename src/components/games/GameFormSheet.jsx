@@ -1,7 +1,7 @@
 // src/components/games/GameFormSheet.jsx
-import React from "react";
 import { Check, Cpu, Star, Eye } from "@phosphor-icons/react";
 import Sheet, { INPUT_CLASS, PRIMARY_BTN } from "../ui/Sheet";
+import Select from "../ui/Select";
 import ImageDropzone from "../ui/ImageDropzone";
 import { notify } from "../../utils/toastController";
 import { GAME_MODES, GAME_PLATFORMS, GAME_IMAGE_RULES } from "../../constants/games";
@@ -176,17 +176,11 @@ export default function GameFormSheet({
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-main">Platform</label>
-              <select
+              <Select
                 value={form.platform}
-                onChange={(e) => update({ platform: e.target.value })}
-                className={`${INPUT_CLASS} cursor-pointer`}
-              >
-                {GAME_PLATFORMS.map((p) => (
-                  <option key={p.key} value={p.key}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => update({ platform: val })}
+                options={GAME_PLATFORMS.map((p) => ({ value: p.key, label: p.label }))}
+              />
             </div>
           </div>
 
@@ -231,41 +225,30 @@ export default function GameFormSheet({
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-main">Recommended</label>
-              <select
+              <Select
                 value={form.recommendedMode}
-                onChange={(e) => update({ recommendedMode: e.target.value })}
-                className={`${INPUT_CLASS} cursor-pointer`}
-              >
-                {GAME_MODES.filter((m) => form.supportedModes.includes(m.key)).map((m) => (
-                  <option key={m.key} value={m.key}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => update({ recommendedMode: val })}
+                options={GAME_MODES.filter((m) => form.supportedModes.includes(m.key)).map((m) => ({
+                  value: m.key,
+                  label: m.label,
+                }))}
+              />
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-main">Min Players</label>
-              <select
-                value={form.minPlayers}
-                onChange={(e) => setPlayers("minPlayers", e.target.value)}
-                className={`${INPUT_CLASS} cursor-pointer`}
-              >
-                {[1, 2, 3, 4].map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </select>
+              <Select
+                value={String(form.minPlayers)}
+                onChange={(val) => setPlayers("minPlayers", val)}
+                options={["1", "2", "3", "4"]}
+              />
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-main">Max Players</label>
-              <select
-                value={form.maxPlayers}
-                onChange={(e) => setPlayers("maxPlayers", e.target.value)}
-                className={`${INPUT_CLASS} cursor-pointer`}
-              >
-                {[1, 2, 3, 4].map((n) => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </select>
+              <Select
+                value={String(form.maxPlayers)}
+                onChange={(val) => setPlayers("maxPlayers", val)}
+                options={["1", "2", "3", "4"]}
+              />
             </div>
           </div>
         </section>

@@ -27,6 +27,11 @@ export const screenService = {
     return response.data;
   },
 
+  transferSession: async (screenId, targetScreenId) => {
+    const response = await API.post(`/screens/${screenId}/transfer`, { targetScreenId });
+    return response.data;
+  },
+
   recordEarlyPayment: async (screenId, paymentData) => {
     const response = await API.post(`/screens/${screenId}/prepay`, paymentData);
     return response.data;

@@ -1075,13 +1075,13 @@ export default function DeveloperToolsPage() {
                 <div className="flex items-center justify-between px-3.5 py-2.5">
                   <span className="text-sub">Server Time (IST)</span>
                   <span className="text-main">
-                    {telemetry?.runtime?.serverTimeIST || "—"}
+                    {telemetry?.runtime?.serverTimeIST || "-"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between px-3.5 py-2.5">
                   <span className="text-sub">Node.js Runtime</span>
                   <span className="text-main">
-                    {telemetry?.runtime?.nodeVersion || "—"}
+                    {telemetry?.runtime?.nodeVersion || "-"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between px-3.5 py-2.5">
