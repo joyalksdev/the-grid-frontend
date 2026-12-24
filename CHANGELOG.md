@@ -8,7 +8,7 @@ To ship a new release:
 ## [3.8.0] - 2026-12-23
 ### Added
 - **Offer Maker (`OfferFormSheet.jsx` & `PricingManagerPage.jsx`)**: Create flat/percentage price discounts, free bonus time (`+15m`, `+30m`), combo deals, per-block repeat toggle, mode targeting, and optional schedules.
-- **Amazon-Style Deals Across UI**: Auto-applied best matching offer with strikethrough prices, savings badges, free bonus timer minutes, and 1-tap skip/switch in `StartSessionModal`, plus live offer displays in `Pricing`, `CustomerRatesPreview`, `RateCardPoster`, and exported PDFs.
+- **Live Offer Pricing Across UI**: Auto-applied best matching offer with original price strikethrough, savings badges, free bonus timer minutes, and 1-tap skip/switch in `StartSessionModal`, plus live offer displays in `Pricing`, `CustomerRatesPreview`, `RateCardPoster`, and exported PDFs.
 - **Mid-Game Screen Transfer (`TransferScreenModal.jsx`)**: Transfer occupied sessions to another free, hardware-compatible, conflict-free screen without breaking timers, early payments, or linked bookings.
 - **Unified Custom `Select` Component (`Select.jsx`)**: Portal-based dropdown replacing all 25 native HTML `<select>` controls across the app.
 - **Booking Lifecycle & Station Slot Locking**: `EditBookingModal`, `ReassignScreenModal`, expired booking resolution (`Log Played`, `Reschedule`, `No-Show / Refund`), redesigned `CreateBookingPage`, and live booking conflict protection in `StartSessionModal` and `ExtendModal`.

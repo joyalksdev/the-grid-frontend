@@ -29,39 +29,53 @@ export function openWhatsNewModal() {
 export const RELEASES = [
   {
     version: "3.8.0",
-    date: "Dec 23, 2026",
+    date: "Dec 24, 2026",
     badge: "Latest Release",
-    headline: "Offer Maker, Exact Custom Timers, Smart Booking Locks & Mid-Game Transfers",
+    headline: "Booking Flow Redesign, Slot Locks, Offer Maker & Screen Transfers",
     summary:
-      "The Grid Console v3.8.0 launches the Offer Maker with Amazon-style strikethrough discounts and free bonus time, exact custom-minute sessions (e.g., 10 min test drives), booking-aware station locks & extension guards, mid-game screen transfers, unified custom dropdowns, and live PWA icon + stale-chunk crash fixes.",
+      "The Grid Console v3.8.0 upgrades the full booking experience with station slot locks, player-linked check-ins, booking editing, and past-slot resolution. It also adds an Offer Maker inside Pricing, exact custom-time sessions, mid-game screen transfers, unified custom dropdowns, and live PWA app icon + stability fixes.",
     highlights: [
       {
         type: "new",
         icon: "sparkles",
-        title: "Offer Maker & Amazon-Style Start Session Deals",
+        title: "Redesigned Bookings, Edit Flow & Past Slot Actions",
         description:
-          "Create flat/percentage discounts, free bonus minutes (like 1 hr + 15m free or Squad 4P deals), and repeat-per-block toggles right inside Pricing & Offers. Best matching deals auto-apply in Start Session with strikethrough pricing, 1-tap skip/switch, and live Rate Board & PDF Poster previews.",
+          "Clean new Booking Creation and Bookings Management UI with 3 clear tabs (Active, Pending, History), edit/reschedule support, past time blocking, and dedicated Past Slot actions (Log Played, Reschedule, or No-Show) so expired tickets never start accidental timers.",
       },
       {
-        type: "improved",
-        icon: "wrench",
-        title: "Exact Custom-Time Sessions & Pro-Rata Calculator",
+        type: "new",
+        icon: "push",
+        title: "Station Slot Locks & Booked Player Linking",
         description:
-          "Start exact custom durations like 10 min test drives without rounding up to 15 min, with automatic pro-rata pricing rounded to the nearest ₹5 and optional manual ₹ override.",
+          "Station cards automatically lock when a confirmed booking approaches, link directly to the booked player on check-in instead of Guest, send timely booking alerts, and let staff reassign a booking to another free screen in 1 tap.",
       },
       {
         type: "new",
         icon: "sync",
-        title: "Booking Slot Locks, Extension Guards & Mid-Game Screen Transfers",
+        title: "Smart Extension Guards & Mid-Game Screen Transfers",
         description:
-          "Station cards lock automatically for upcoming bookings, Start & Extend modals prevent overlapping confirmed slots, and occupied sessions can be transferred mid-game to a free compatible screen while preserving timers, early payment, and linked bookings.",
+          "Start Session and Extend modals block walk-ins or extensions from overlapping upcoming bookings, and staff can transfer a live session to another free compatible screen mid-game without losing timers, early payment, or linked bookings.",
+      },
+      {
+        type: "new",
+        icon: "sparkles",
+        title: "Offers & Deals Manager in Pricing",
+        description:
+          "Create flat or percentage discounts, free bonus minutes (such as 1 hr + 15m free or 4-player squad deals), and per-block repeat toggles in Pricing & Offers. Matching deals apply automatically in Start Session with original price strikethrough, 1-tap skip/switch, and live Rate Board & PDF updates.",
+      },
+      {
+        type: "improved",
+        icon: "wrench",
+        title: "Exact Custom Timers & Unified UI Controls",
+        description:
+          "Start exact short or custom durations (like 10 min test drives) without rounding up to 15 min, with automatic pro-rata pricing and optional manual rate override. All default HTML dropdowns across the app have been replaced with custom Select controls.",
       },
       {
         type: "fixed",
         icon: "shield",
-        title: "PWA App Icon Updates, Safari Stale-Chunk Recovery & Custom Dropdowns",
+        title: "PWA App Icon Sync & Post-Deploy Crash Fix",
         description:
-          "Fixed Android/iOS Home Screen app icon syncing, eliminated post-deploy text/html MIME module crashes with automatic chunk recovery, and replaced all native HTML selects with a unified obsidian Select component.",
+          "Fixed Android and iOS Home Screen app icon updates so icon changes apply without reinstalling, and eliminated post-deploy module loading crashes on Safari and installed PWAs with automatic chunk recovery.",
       },
     ],
   },
