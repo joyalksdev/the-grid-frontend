@@ -113,9 +113,12 @@ function OfferFormInner({
   const [minDuration, setMinDuration] = useState(
     initialOffer?.minDuration !== undefined ? Number(initialOffer.minDuration) : 60
   );
-  const [discountType, setDiscountType] = useState(
-    initialOffer?.discountType || "none"
-  );
+  const [discountType, setDiscountType] = useState(() => {
+    if (Number(initialOffer?.discountValue) > 0 && initialOffer?.discountType) {
+      return initialOffer.discountType;
+    }
+    return "none";
+  });
   const [discountValue, setDiscountValue] = useState(
     initialOffer?.discountValue !== undefined ? String(initialOffer.discountValue) : ""
   );
@@ -240,7 +243,8 @@ function OfferFormInner({
       subtitle: subtitle.trim(),
       applicableModes,
       minDuration: Math.max(0, Math.round(Number(minDuration) || 0)),
-      discountType: numDiscount > 0 ? discountType : "none",
+      // Send 'flat' with 0 value when no price cut is chosen for backward-compatible schema validation
+      discountType: numDiscount > 0 ? discountType : "flat",
       discountValue: numDiscount,
       bonusMinutes: numBonus,
       repeatPerBlock,
